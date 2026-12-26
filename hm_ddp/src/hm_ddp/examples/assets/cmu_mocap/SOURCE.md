@@ -6,6 +6,11 @@
 | `14_10.bvh` | wash windows | `wash` |
 | `55_02.bvh` | lambada dance | `lambada` |
 | `93_03.bvh` | charleston_01 | `charleston` |
+| `29_02.bvh` | basketball signals | `signals` |
+| `49_19.bvh` | balance on one leg, outstretched arms | `balance` |
+| `13_18.bvh` | boxing | `boxing` |
+| `41_02.bvh` | navigate - walk forward, backward, sideways, on a diagonal | `walk` |
+| `13_23.bvh` | sweep floor | `sweep` |
 
 These are unmodified files from
 Bruce Hahne's BVH conversion of the CMU Graphics Lab Motion Capture Database, downloaded

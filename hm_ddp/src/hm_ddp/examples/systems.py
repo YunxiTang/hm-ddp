@@ -8,6 +8,7 @@ Each builder returns (model, problem, xs_guess, us_guess, options).
 """
 
 import argparse
+import copy
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -55,6 +56,169 @@ def bounds(ulim, ndx, state=(), extra=None, extra_jac=None):
         return cx, cu
 
     return path, path_jac
+
+
+class NoSlip:
+    """Path constraints that keep standing feet from sliding, for ``bounds(extra=, extra_jac=)``.
+
+    For each geom, ``(speed / limit)^2 - 1 <= 0`` with its horizontal speed, at the time steps where
+    ``stance`` (N, geoms) is true. Elsewhere the value is -1. MuJoCo's friction is soft, so a
+    loaded foot creeps unless the motion keeps the horizontal forces small, which this asks for.
+    """
+
+    def __init__(self, model, geoms, stance, limit):
+        self.model, self.data, self.limit = model, mujoco.MjData(model), limit
+        self.ids, self.stance = [model.geom(g).id for g in geoms], np.asarray(stance, bool)
+        self._J = np.zeros((3, model.nv))
+
+    def _at(self, q, v, jac=None):
+        """Horizontal velocities (geoms, 2) at one state, and optionally the Jacobians (geoms, 2, nv)."""
+        d = self.data
+        d.qpos[:] = q
+        mujoco.mj_kinematics(self.model, d)
+        mujoco.mj_comPos(self.model, d)
+        out = np.empty((len(self.ids), 2))
+        for i, g in enumerate(self.ids):
+            mujoco.mj_jacGeom(self.model, d, self._J, None, g)
+            out[i] = self._J[:2] @ v
+            if jac is not None:
+                jac[i] = self._J[:2]
+        return out
+
+    def _states(self, x):
+        if x.shape[-2] != len(self.stance):
+            raise ValueError(f"NoSlip is for the {len(self.stance)} steps of its problem, not {x.shape[-2]}")
+        return x.reshape(-1, x.shape[-1]), np.broadcast_to(self.stance, (*x.shape[:-1], len(self.ids))).reshape(-1, len(self.ids))
+
+    def __call__(self, x):
+        """(..., N, nx) -> (..., N, geoms)"""
+        nq, (flat, on) = self.model.nq, self._states(x)
+        c = np.full(on.shape, -1.0)
+        for i in np.flatnonzero(on.any(1)):
+            v = self._at(flat[i, :nq], flat[i, nq : nq + self.model.nv])
+            c[i, on[i]] += ((v[on[i]] / self.limit) ** 2).sum(-1)
+        return c.reshape(*x.shape[:-1], -1)
+
+    def jac(self, x):
+        """(..., N, nx) -> (..., N, geoms, ndx), without finite differences."""
+        m, d, (flat, on) = self.model, self.data, self._states(x)
+        nq, nv, n = m.nq, m.nv, len(self.ids)
+        out = np.zeros((len(flat), n, 2 * nv + m.na))
+        J, turn = np.empty((n, 2, nv)), np.zeros((3, nv))
+        for i in np.flatnonzero(on.any(1)):
+            vel = flat[i, nq : nq + nv]
+            w = 2 * self._at(flat[i, :nq], vel, J) / self.limit**2 * on[i, :, None]  # d c / d velocity of the geom
+            out[i, :, nv : 2 * nv] = np.einsum("gi,gij->gj", w, J)
+            # A change of position k changes the Jacobian as moving at unit speed k does over time
+            for k in range(nv):
+                d.qvel[:] = 0
+                d.qvel[k] = 1
+                mujoco.mj_comVel(m, d)
+                for g, geom in enumerate(self.ids):
+                    if on[i, g]:
+                        mujoco.mj_jacDot(m, d, turn, None, d.geom_xpos[geom], m.geom_bodyid[geom])
+                        out[i, g, k] = w[g] @ (turn[:2] @ vel)
+        return out.reshape(*x.shape[:-1], n, -1)
+
+
+class ContactPattern:
+    """Path constraints that keep ball-shaped geoms on their side of a flat floor at z = 0.
+
+    MuJoCo switches a contact force on at zero distance, so the simulated step jumps there, and a
+    solver that follows derivatives ends up on the jump and cannot move. With these constraints,
+    for ``bounds(extra=, extra_jac=)``, it keeps the pattern it is given and never gets there:
+    where ``touching`` (N, geoms) is true the geom stays at least ``clear`` metres inside the
+    floor, elsewhere at least ``clear`` above it. The values are in units of ``scale`` metres.
+    """
+
+    def __init__(self, model, geoms, touching, clear=1e-4, scale=0.01):
+        self.model, self.data = model, mujoco.MjData(model)
+        self.ids = [model.geom(g).id for g in geoms]
+        self.radius = model.geom_size[self.ids, 0]
+        self.sign = np.where(np.asarray(touching, bool), 1.0, -1.0)
+        self.clear, self.scale = clear, scale
+
+    @classmethod
+    def of(cls, model, geoms, xs, **options):
+        """The pattern of a motion ``xs`` (N + 1, nx), in which a geom may be closer than ``clear``."""
+        self = cls(model, geoms, np.ones((len(xs) - 1, len(geoms)), bool), **options)
+        self.sign = np.where(self.distance(xs[:-1]) < 0, 1.0, -1.0)
+        return self
+
+    def distance(self, x):
+        """(..., nx) -> (..., geoms): metres between each geom and the floor, negative inside it."""
+        flat, d = x.reshape(-1, x.shape[-1]), self.data
+        out = np.empty((len(flat), len(self.ids)))
+        for i, state in enumerate(flat):
+            d.qpos[:] = state[: self.model.nq]
+            mujoco.mj_kinematics(self.model, d)
+            out[i] = d.geom_xpos[self.ids, 2] - self.radius
+        return out.reshape(*x.shape[:-1], -1)
+
+    def inside(self, xs, us=None):
+        """Whether motions (..., N + 1, nx) keep the pattern, for ``Problem(inside=)``.
+
+        The constraint may be broken by up to ``clear``. If this were as strict, a geom at its
+        limit would block every step that moves it out, before the multiplier can push back.
+        """
+        x = xs[..., :-1, :]
+        return (self._signs(x) * self.distance(x) < 0).all((-1, -2))
+
+    def blocking(self, xs, lam):
+        """The (step, geom) pairs at their limit in ``xs`` whose multipliers ``lam`` push on it.
+
+        A touchdown or lift-off that comes a step too early or late for the rest of the motion
+        shows up here. Step 0 cannot change.
+        """
+        at_limit = self(xs[:-1]) > -0.5 * self.clear / self.scale
+        return [(t, g) for t, g in np.argwhere(at_limit & (lam > 1e-3)).tolist() if t > 0]
+
+    def switched(self, xs, where):
+        """The pattern with the contacts ``where`` (step, geom) switched, and ``xs`` that fits it.
+
+        In those steps the joints move the geom just across the floor's surface; a floating base
+        stays. This leaves gaps in the dynamics around them, for a solve with one step per phase.
+        """
+        new, xs, m, d = copy.copy(self), xs.copy(), self.model, self.data
+        new.sign, J = self.sign.copy(), np.zeros((3, m.nv))
+        joints = m.jnt_type[m.dof_jntid] != mujoco.mjtJoint.mjJNT_FREE
+        for t, g in where:
+            new.sign[t, g] *= -1
+            goal = -1.5 * self.clear * new.sign[t, g]
+            for _ in range(8):
+                d.qpos[:] = xs[t, : m.nq]
+                mujoco.mj_kinematics(m, d)
+                mujoco.mj_comPos(m, d)
+                mujoco.mj_jacGeom(m, d, J, None, self.ids[g])
+                row = J[2] * joints
+                step = row * (goal + self.radius[g] - d.geom_xpos[self.ids[g], 2]) / (row @ row + 1e-9)
+                mujoco.mj_integratePos(m, d.qpos, step, 1)
+                xs[t, : m.nq] = d.qpos
+        return new, xs
+
+    def _signs(self, x):
+        if x.shape[-2] != len(self.sign):
+            raise ValueError(f"ContactPattern is for the {len(self.sign)} steps of its problem, not {x.shape[-2]}")
+        return self.sign
+
+    def __call__(self, x):
+        """(..., N, nx) -> (..., N, geoms)"""
+        return (self._signs(x) * self.distance(x) + self.clear) / self.scale
+
+    def jac(self, x):
+        """(..., N, nx) -> (..., N, geoms, ndx), without finite differences."""
+        m, d, n = self.model, self.data, len(self.ids)
+        sign = np.broadcast_to(self._signs(x), (*x.shape[:-1], n)).reshape(-1, n)
+        flat, J = x.reshape(-1, x.shape[-1]), np.zeros((3, m.nv))
+        out = np.zeros((len(flat), n, 2 * m.nv + m.na))
+        for i, state in enumerate(flat):
+            d.qpos[:] = state[: m.nq]
+            mujoco.mj_kinematics(m, d)
+            mujoco.mj_comPos(m, d)
+            for g, geom in enumerate(self.ids):
+                mujoco.mj_jacGeom(m, d, J, None, geom)
+                out[i, g, : m.nv] = sign[i, g] * J[2] / self.scale
+        return out.reshape(*x.shape[:-1], n, -1)
 
 
 def line(x0, xf, N):

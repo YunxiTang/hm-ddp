@@ -22,10 +22,9 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
-from mujoco import rollout
 from scipy.spatial.transform import Rotation
 
-from hm_ddp import HMDDP, MujocoCPU, Options, Problem
+from hm_ddp import HMDDP, MujocoCPU, Options, Problem, search
 from hm_ddp.examples.video import add_geom, save_video
 
 HAND = Path(__file__).parent / "assets" / "sharpa_wave" / "right_hand.xml"
@@ -112,6 +111,8 @@ class Goal:
 @dataclass
 class Settings:
     samples: int = 512  # motions per search
+    rounds: int = 0  # further searches around the average of the best
+    elite: int = 10  # how many are averaged
     finalists: int = 12  # of them, simulated again with different friction
     frictions: tuple = (0.8, 1.0, 1.25)
     horizon: int = 50  # steps of a motion
@@ -133,15 +134,11 @@ class Hand:
         self.rest = np.clip(GRASP, self.low, self.high)
         threads = threads or os.cpu_count() or 1
         self.dyn = MujocoCPU(self.model, nthread=threads, eps=1e-5)
-        self.pool, self.data = rollout.Rollout(nthread=threads), [mujoco.MjData(self.model) for _ in range(threads)]
-        self.nstate = mujoco.mj_stateSize(self.model, mujoco.mjtState.mjSTATE_FULLPHYSICS)
+        self.pool = search.Simulator(self.model, threads)
 
     def simulate(self, models, x, us, substeps=1):
         """States (n, steps, nx) after each step, for joint targets (n, steps, 22) from ``x``."""
-        start = np.zeros((len(us), self.nstate))
-        start[:, 1 : 1 + len(x)] = x
-        out, _ = self.pool.rollout(models, self.data, start, np.repeat(us, substeps, axis=1))
-        return out[:, substeps - 1 :: substeps, 1 : 1 + len(x)]
+        return self.pool(models, x, us, substeps)[0]
 
     def cost(self, xs, us, target):
         """Average cost of motions (n, steps, ...), with the last step weighted more."""
@@ -165,19 +162,22 @@ class Hand:
         """The best of many random changes of the motion ``us``, and the grasp itself."""
         s, n = self.s, self.s.samples
         target = self.goal.towards(x, s.lead)
-        size = self.rng.choice([0.1, 0.4, 1.0], size=(n, 1, 1)) * s.spread * np.minimum(self.high - self.low, 1)
-        some = self.rng.random((n, 1, JOINTS)) < self.rng.choice([0.3, 0.6, 1.0], size=(n, 1, 1))
-        knots = self.rng.normal(size=(n, s.knots, JOINTS)) * size * some
-        knots[0] = 0
-        at = np.arange(s.horizon) * (s.knots - 1) / s.horizon
-        shape = np.maximum(0, 1 - np.abs(at[:, None] - np.arange(s.knots)))
+        reach, shape = np.minimum(self.high - self.low, 1), search.shape(s.horizon, s.knots)
+        knots = search.changes(self.rng, n, s.knots, JOINTS, [0.1, 0.4, 1.0], s.spread, reach)
         motions = np.clip(us + shape @ knots, self.low, self.high)
         motions[1] = self.rest
 
         def cost(xs, u):
             return self.cost(xs, u, target)
 
-        best = np.argsort(cost(self.simulate(self.model, x, motions), motions))[: s.finalists]
+        c = cost(self.simulate(self.model, x, motions), motions)
+        for _ in range(s.rounds):
+            best, mean = motions[np.argmin(c)], search.average(motions, c, s.elite)
+            knots = search.small_changes(self.rng, n // 2, s.knots, JOINTS, s.spread, reach)
+            motions = np.clip(mean + shape @ knots, self.low, self.high)
+            motions[0], motions[1] = mean, best
+            c = cost(self.simulate(self.model, x, motions), motions)
+        best = np.argsort(c)[: s.finalists]
         return motions[best[self.compare(x, motions[best], cost)]]
 
     def place(self, x, us, steps=30):

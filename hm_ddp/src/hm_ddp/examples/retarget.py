@@ -29,8 +29,12 @@ DATA = Path(__file__).parent / "assets" / "cmu_mocap"
 CLIPS = {"squat": ("13_29", 31.4, 34.8, 0), "reach_down": ("13_29", 15.2, 18.1, 0), "twist": ("13_29", 4.0, 7.8, 0),
          "golf": ("64_01", 0.3, 4.0, 89),
          "scoop": ("02_06", 8.4, 11.2, 20), "wash": ("14_10", 17.0, 21.0, 9),
-         "lambada": ("55_02", 9.85, 17.0), "charleston": ("93_03", 0.1, 3.65)}
-DANCES = {"lambada": 1.0, "charleston": 0.8}  # the clips with steps, and their speeds
+         "lambada": ("55_02", 9.85, 17.0), "charleston": ("93_03", 0.1, 3.65),
+         "signals": ("29_02", 0.8, 5.8), "balance": ("49_19", 0.9, 5.0),
+         "boxing": ("13_18", 1.3, 4.8), "walk": ("41_02", 0.3, 5.5), "sweep": ("13_23", 9.0, 14.0)}
+# The clips in which the feet leave their places, and their speeds
+STEPS = {"lambada": 1.0, "charleston": 0.8, "balance": 0.6, "boxing": 0.8, "walk": 0.8, "sweep": 1.0}
+THERE_AND_BACK = {"balance"}  # then played backward, since the recording ends on one leg
 GRIP = 0.8  # share of the friction that the plans rely on
 CMU_SCALE = 0.0254 / 0.45  # the length unit of the CMU recordings in metres
 
@@ -103,9 +107,12 @@ class Bvh:
 
 def recording(clip, dt, speed=None):
     """``Bvh.clip`` for a name in ``CLIPS`` or (file, start, end), turned to face along x."""
-    speed = speed or DANCES.get(clip, 1.0)
-    file, start, end, *facing = CLIPS[clip] if isinstance(clip, str) else clip
-    pos, rot = Bvh(DATA / f"{file}.bvh" if isinstance(clip, str) else file).clip(start, end, dt, speed)
+    named = isinstance(clip, str)
+    speed = speed or (STEPS.get(clip, 1.0) if named else 1.0)
+    file, start, end, *facing = CLIPS[clip] if named else clip
+    pos, rot = Bvh(DATA / f"{file}.bvh" if named else file).clip(start, end, dt, speed)
+    if named and clip in THERE_AND_BACK:
+        pos, rot = ({n: np.concatenate([v, v[::-1]]) for n, v in d.items()} for d in (pos, rot))
     x, y = np.median(rot["Hips"][:, :2, 0], axis=0)
     a = np.radians(facing[0]) if facing else np.arctan2(y, x)
     R = np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]])
@@ -322,7 +329,7 @@ def retarget_problem(clip="squat", model=None, speed=None, steps=None):
     q0 = m.key_qpos[0].copy()
     for leg in (7, 13):
         q0[leg], q0[leg + 3], q0[leg + 4] = -0.25, 0.5, -0.25
-    steps = clip in DANCES if steps is None else steps
+    steps = (isinstance(clip, str) and clip in STEPS) if steps is None else steps
     qs = fit(m, *recording(clip, dt, speed), q0, steps)
     lowered, hold, rest = Kinematics(m).balance(qs[0])
     qs[:, 2] += lowered[2] - qs[0, 2]
@@ -437,7 +444,10 @@ def save(m, xs, clip, filename, pushes=()):
         skeleton(scene, t)
         arrows(scene, t)
 
-    save_video(m, xs, filename, (0, 0.55, 0.62), 3.0, 180, -8, decorate=decorate)
+    # The camera stands still, in front of the middle of the path
+    (x0, y0), (x1, y1) = xs[:, :2].min(0), xs[:, :2].max(0)
+    ahead, side = (v if abs(v) > 0.3 else 0 for v in ((x0 + x1) / 2, (y0 + y1) / 2))
+    save_video(m, xs, filename, (ahead, side + 0.55, 0.62), 3.0 + (x1 - x0) / 2, 180, -8, decorate=decorate)
 
 
 def main():

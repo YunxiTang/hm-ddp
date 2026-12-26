@@ -85,3 +85,55 @@ def test_impossible_goal_is_reported_as_infeasible(dyn, monkeypatch):
                  [5.0, 2.5, 0.2, 0, 0, 0], [2.0, 1.6, 0, 0, 0, 0])  # inside the first obstacle
     r = HMDDP(dyn, p, Options(restarts=2)).solve(*initial_guess(p))
     assert r.status == "infeasible" and max(r.max_violation, r.terminal_error) > 1e-3
+
+
+def test_damping_reaches_the_same_solution(dyn):
+    p = make_problem()
+    r = HMDDP(dyn, p, Options(phases=100, damping=True)).solve(*initial_guess(p))
+    assert r.max_gap == 0  # one continuous simulation in the end
+    assert r.converged and r.kinks == 0  # the dynamics are smooth, so it does not end on a kink
+    assert np.abs(dyn.step(r.xs[:-1], r.us) - r.xs[1:]).max() < 1e-7
+    assert r.cost == pytest.approx(BETWEEN, abs=1e-4)
+
+
+@pytest.mark.parametrize("damping", [False, True])
+def test_steps_outside_are_refused(dyn, damping):
+    p = make_problem()
+    xs, us = initial_guess(p)
+    free = HMDDP(dyn, p, Options(phases=100, restarts=0)).solve(xs, us)
+    i = int(np.argmax(np.abs(free.xs).max(0) - np.abs(xs).max(0)))  # the state that grows most
+    limit = 0.5 * (np.abs(free.xs[:, i]).max() + np.abs(xs[:, i]).max())
+    assert np.abs(free.xs[:, i]).max() > limit + 0.05
+    seen = []
+
+    def inside(X, U):
+        seen.append(X.shape)
+        return np.abs(X[..., i]).max(-1) < limit
+
+    held = dataclasses.replace(p, inside=inside)
+    r = HMDDP(dyn, held, Options(phases=100, restarts=0, max_outer=3, damping=damping)).solve(xs, us)
+    assert seen and all(len(shape) == 3 for shape in seen)  # asked about each batch of step sizes
+    assert np.abs(r.xs[:, i]).max() < limit
+
+
+def test_damping_ends_on_a_kink():
+    """Lowering a ball onto the floor. The best motion touches down where the contact force
+    switches on, so the gradient does not vanish there and small gaps stay behind."""
+    import mujoco
+
+    from hm_ddp import Problem
+    from hm_ddp.examples.systems import bounds
+
+    model = mujoco.MjModel.from_xml_string("""<mujoco><option timestep="0.01"/><worldbody>
+      <geom type="plane" size="1 1 1"/>
+      <body><joint name="z" type="slide" axis="0 0 1"/><geom type="sphere" size="0.03" mass="2"/></body>
+    </worldbody><actuator><motor joint="z"/></actuator></mujoco>""")
+    path, path_jac = bounds([40.0], 2)
+    x0, goal, N, hold = np.array([0.08, 0.0]), np.array([0.029, 0.0]), 60, np.array([2 * 9.81])
+    p = Problem(x0, goal, N, Q=np.diag([10.0, 0.1]), R=1e-3 * np.eye(1), Qf=np.diag([100.0, 1.0]),
+                path=path, path_jac=path_jac, uref=hold)
+    s, ball = np.linspace(0, 1, N + 1)[:, None], MujocoCPU(model, nthread=1, eps=1e-8)
+    r = HMDDP(ball, p, Options(phases=10, restarts=0, damping=True)).solve((1 - s) * x0 + s * goal, np.tile(hold, (N, 1)))
+    assert r.converged and r.kinks > 0 and r.max_gap == 0
+    assert np.abs(ball.step(r.xs[:-1], r.us) - r.xs[1:]).max() < 1e-12
+    assert r.cost < 0.00295

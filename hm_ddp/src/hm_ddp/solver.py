@@ -17,6 +17,8 @@ from .riccati import backward, linear_rollout
 
 
 RESTART_PHASES = 30  # at least this many after getting stuck
+DAMPING_START = 1e-2  # the largest damping weight that one inner solve passes on to the next
+NO_GAIN = 10  # with damping, stop when this many steps together gain less than the tolerance
 
 
 @dataclass
@@ -25,7 +27,11 @@ class Options:
     n_alphas: int = 12
     max_inner: int = 100
     max_small: int = 8  # stalled after this many steps in a row below 0.1
-    merge: bool | None = None  # merge the phases when stalled; None: float64 only
+    merge: bool | None = None  # merge the phases when stalled; None: float64 only, without damping
+    # Keep a damping weight on the control step and adapt it to how the last step went, where
+    # the default only shortens the step. For dynamics with kinks, such as contact: there the
+    # linear model holds only nearby, and a minimum may lie on a kink, which this accepts.
+    damping: bool = False
     tol: float = 1e-7  # predicted decrease, relative to 1 + |J|
     tol_early: float = 1e-4  # looser inner tolerance, tightened along with tau
     gap_tol: float = 1e-8
@@ -57,6 +63,7 @@ class Result:
     status: str  # "converged", "infeasible" (locally) or "max_iterations"
     history: list = field(default_factory=list)
     restarts: int = 0  # how many were needed
+    kinks: int = 0  # inner solves that ended because steps gain nothing, not at a zero gradient
 
     @property
     def converged(self) -> bool:
@@ -84,7 +91,8 @@ class HMDDP:
         self.tau_min = max(self.o.tau_min, 500 * r)
         # Merging gives up the batching over phases that a float32 (GPU) backend needs,
         # and there small steps are often only rounding.
-        self.merge = r < 1e-10 if self.o.merge is None else self.o.merge
+        self.merge = (r < 1e-10 and not self.o.damping) if self.o.merge is None else self.o.merge
+        self.reg, self.kinks = 0.0, 0
 
     # ---- simulation -----------------------------------------------------
     def _simulate(self, x_starts, xs, us, k, K, alphas):
@@ -130,10 +138,11 @@ class HMDDP:
         self.starts = np.arange(phases) * self.p.N // phases
         self.lengths = np.diff(self.starts, append=self.p.N)  # these differ by at most one step
 
-    def _merge(self, xs, us, K, pen):
+    def _merge(self, xs, us, K, pen, rise=0.1):
         """Close all gaps by simulating with feedback from x0, then use one phase.
 
-        Returns None and keeps the phases if that simulation strays far from the plan.
+        Returns None and keeps the phases if that simulation strays far from the plan, so that
+        the objective rises by more than ``rise``, relative to 1 + |J|.
         """
         starts = self.starts
         self._set_phases(1)
@@ -142,7 +151,7 @@ class HMDDP:
         )
         before, after = self._objective(xs, us, pen), self._objective(X[0], U[0], pen)
         # A loose limit would accept a robot that falls in that simulation. False for NaN too.
-        if after - before < 0.1 * (1 + abs(before)):
+        if after - before < rise * (1 + abs(before)) and (self.p.inside is None or self.p.inside(X, U)[0]):
             return X[0], U[0], gaps[0]
         self._set_phases(len(starts))
         return None
@@ -190,11 +199,14 @@ class HMDDP:
         a small multiplier change would leave the iterate as it is, the next update
         would reuse the same constraint values, and the multipliers would cycle.
         """
-        o, reg = self.o, 0.0
+        o = self.o
+        reg = min(self.reg, DAMPING_START) if o.damping else 0.0
+        # With damping a failed step raises the weight, which is cheaper than a very short step
+        tries = self.alphas[:4] if o.damping else self.alphas
         K = np.zeros((self.p.N, self.dyn.nu, self.dyn.space.ndx))
         J = self._objective(xs, us, pen)
         converged, it, steps, small = False, 0, 0, 0
-        terms = None
+        terms, gains, stuck = None, [], False
         while it < o.max_inner:
             it += 1
             if AB is None:
@@ -216,8 +228,15 @@ class HMDDP:
             gap_max = np.abs(gaps).max()
             tol_now = tol if steps else self.min_tol
             if gap_max < self.gap_tol and abs(slope) < tol_now * (1 + abs(J)):
-                converged = True
-                break
+                # With damping the step is small anywhere, so the step without it decides
+                check = o.damping and reg > 0
+                free, k0, K0, _, _ = backward(A, B, gaps, *terms, 0.0) if check else (True, k, K, v, V)
+                if free and check:
+                    dx0, du0 = linear_rollout(A, B, gaps, k0, K0)
+                    free = abs((lx * dx0[:-1]).sum() + (lu * du0).sum() + vx @ dx0[-1]) < tol_now * (1 + abs(J))
+                if free:
+                    converged = True
+                    break
             # Merit: the objective plus the predicted cost of closing the gaps, from the
             # quadratic model of the value function at the phase starts. The step is a
             # descent direction for it, and unlike an l1 penalty it does not reject good
@@ -232,7 +251,7 @@ class HMDDP:
             noise = self.noise * (1 + abs(m0))
             # the full step usually passes, and tiny steps are rarely needed, so only
             # simulate them when the larger ones fail
-            for alphas in np.split(self.alphas, [1, 4]):
+            for alphas in np.split(tries, [1, 4]):
                 if not len(alphas):
                     break
                 x_starts = self.dyn.space.integrate(
@@ -247,27 +266,67 @@ class HMDDP:
                     linear, quad = self._gap_cost(G[:, j - 1], p, V[j])
                     merit = Js + linear + 0.5 * o.gap_factor * quad
                 ok = merit <= m0 + o.armijo * alphas * slope_merit + noise
+                if self.p.inside is not None and ok.any():
+                    ok = ok & self.p.inside(X, U)
                 if ok.any():
                     break
             if not ok.any():
                 reg = max(10 * reg, 1e-6)
                 if reg > 1e8:
+                    stuck = o.damping  # no step lowers the merit, however small
                     break
                 continue
             a = int(np.argmin(np.where(ok, merit, np.inf)))
             xs, us, gaps, J = X[a], U[a], G[a], Js[a]
             steps += 1
             small = small + 1 if alphas[a] < 0.1 else 0
-            reg = 0.0 if reg < 1e-6 else reg / 10
+            if not o.damping:
+                reg = 0.0 if reg < 1e-6 else reg / 10
+            elif alphas[a] == 1:
+                reg = 0.0 if reg < 1e-7 else reg / 3
+            elif alphas[a] < 0.5:
+                reg = max(10 * reg, 1e-6)
             self.history.append(
                 dict(tau=pen.tau, cost=float(self.p.cost(xs, us, self.dyn)),
                      merit=float(merit[a]), gap=float(np.abs(gaps).max()),
                      alpha=float(alphas[a]))
             )
             AB = terms = None  # computed again if there is another iteration
+            gains.append(m0 - float(merit[a]))
+            if o.damping and len(gains) >= NO_GAIN and sum(gains[-NO_GAIN:]) < tol * (1 + abs(J)):
+                stuck = True
+                break
             if self.merge and small >= o.max_small and len(self.starts) > 1:
                 break
+        self.reg = reg
+        if stuck:
+            # The minimum lies on a kink of the dynamics, where the gradient does not vanish.
+            # That is the end if the motion is consistent, or can be made so at no cost.
+            closed = self._close(xs, us, gaps, AB, pen, tol, limit=self.gap_tol)
+            if closed:
+                xs, us, gaps, AB, K = closed
+                converged = True
+                self.kinks += 1
         return xs, us, gaps, AB, K, converged, it
+
+    def _close(self, xs, us, gaps, AB, pen, tol, limit=0.0):
+        """The motion without its last small gaps, and the feedback along it, or None.
+
+        Gaps below ``limit`` may stay.
+
+        The gains of a heavily damped step are too small to follow the motion, so these are
+        those of the step without damping.
+        """
+        AB = AB or self.dyn.linearize(xs[:-1], us)
+        pd, _, K, _, _ = backward(*AB, gaps, *self._expand(xs, us, pen), 0.0)
+        if not pd:
+            return None
+        if np.abs(gaps).max() <= limit:
+            return xs, us, gaps, AB, K
+        phases = len(self.starts)
+        merged = self._merge(xs, us, K, pen, tol)
+        self._set_phases(phases)
+        return (*merged, None, K) if merged else None
 
     # ---- outer loop -----------------------------------------------------
     def _errors(self, xs, us):
@@ -324,7 +383,7 @@ class HMDDP:
 
     def _solve(self, xs_guess, us_guess, penalty, phases) -> Result:
         o, p = self.o, self.p
-        self.history = []
+        self.history, self.reg, self.kinks = [], 0.0, 0
         self._set_phases(phases)
         xs, us, gaps = self.initialize(xs_guess, us_guess)
         pen = copy.deepcopy(penalty) or AugmentedBarrier(
@@ -366,5 +425,12 @@ class HMDDP:
                 break
             pen.tau = max(self.tau_min, pen.tau * o.tau_scale)
 
+        if o.damping:
+            # An unstable motion (a walk) multiplies even gaps below the tolerance until its
+            # controls no longer reproduce it. Without damping, merging the phases prevents that.
+            closed = self._close(xs, us, gaps, AB, pen, self.tol)
+            if closed and max(errors := self._errors(*closed[:2])) <= max(self.con_tol, viol, term):
+                xs, us, gaps, _, K = closed
+                viol, term = errors
         return Result(xs, us, K, float(p.cost(xs, us, self.dyn)), viol, term,
-                      float(np.abs(gaps).max()), pen, status, self.history)
+                      float(np.abs(gaps).max()), pen, status, self.history, kinks=self.kinks)

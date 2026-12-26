@@ -28,6 +28,9 @@ uv run python -m hm_ddp.examples.systems quadruped --video videos/quadruped.mp4 
 uv run pytest
 ```
 
+If the shell sets `PYTHONPATH` (ROS does), run `env -u PYTHONPATH uv run pytest`, or pytest loads
+plugins of the other Python and stops. Without a display, set `MUJOCO_GL=egl` for the videos.
+
 
 <details>
 <summary><b>MuJoCo Warp backend (GPU)</b></summary>
@@ -225,20 +228,33 @@ perfectly, and the step schedule stays fixed.
 ```sh
 uv run python -m hm_ddp.examples.quadruped_walk --video walk.mp4
 uv run python -m hm_ddp.examples.quadruped_walk --seeds 4 26 41  # keeps the valid walk that slides least
+uv run python -m hm_ddp.examples.quadruped_walk --seeds 50 --tries 5  # further seeds until one is valid
 ```
 
 Here nobody says which feet step or when. A random search simulates random steps and joint
 motions, 1,024 at a time, and follows the best. The step times and footholds of that walk
-become the reference for HM-DDP, which solves for the whole 5.5 s with friction made stiffer
-in stages. If the search dragged a foot by more than 15 cm, a simple rule adds a step for it, at a time
-when few other feet are in the air. Seed 4 walks 0.86 m (`videos/quadruped_walk_improved.mp4`; the dots
-mark where each foot touched the floor). `videos/quadruped_walk.mp4` is from an early prototype.
+become the reference for HM-DDP, which solves for the whole 5.5 s twice: first freely, and then
+with the contact pattern of that motion kept. Touchdowns and lift-offs that block it are moved by a
+step. MuJoCo switches a contact force on at once, and
+without the second solve the solver gets stuck on such a switch (section 11 of
+[docs/algorithm.md](docs/algorithm.md)). If the search dragged a foot by more than 15 cm, a simple
+rule adds a step for it, at a time when few other feet are in the air. In
+`videos/quadruped_walk_improved.mp4`, from an earlier version of the refinement, the dots mark where
+each foot touched the floor. `videos/quadruped_walk.mp4` is from an early prototype.
 
-- 5 of the 8 seeds tried gave a valid motion (4, 22, 26, 41 and 42, not 25, 43 and 44), of 0.7 to 1.0 m.
-- The feet still slide: by about 50 cm in total over the four feet, or 95 cm with seed 22, for which the
-  stiffer friction failed.
-- The solver stops before it converges. The motion meets the constraints but is not optimal.
-- It takes 4 to 8 minutes per seed on an 18-core Mac, with five running at once.
+- 9 of 10 seeds that were not used during development (60 to 69) give a valid walk, all but 68, and
+  the feet slide 42 to 57 cm in total over the four feet, 47 cm in the median. Of the 18 seeds used
+  during development, 17 are valid; the footholds of 43 are out of reach. The walks go 0.6 to 1.0 m.
+  Simulating their torques again gives exactly the planned motion. This is on a Linux PC; the search
+  gives other walks on a Mac.
+- Most of the sliding is slow creep under load, because MuJoCo's friction is soft. `--impratio`
+  sets how stiff it is: with 45 instead of 100, the feet slide about 8 cm further. If the solver does
+  not converge with stiff friction, it first solves with 45 and starts again from there.
+- `--slip 0.08` keeps standing feet below 8 cm/s. With `--impratio 45` that gained 2 to 4 cm (seeds 4
+  and 42), and 4 cm/s did not converge.
+- "Converged" means that all constraints hold and that no step improves the motion any more. Several
+  inner solves end on a kink of the friction, where the gradient is not zero (`Result.kinks`).
+- It takes 1.5 to 4 minutes per seed with 10 threads, about 35 s of it in the search.
 
 ## Humanoid walking: Unitree G1
 
@@ -353,6 +369,15 @@ G1 repeats recorded human motions.
   <tr>
     <td align="center"><img src="docs/gifs/g1_lambada.gif" width="260" alt="Lambada"><br><sub>Lambada</sub></td>
     <td align="center"><img src="docs/gifs/g1_charleston.gif" width="260" alt="Charleston"><br><sub>Charleston, at 80 % speed</sub></td>
+    <td align="center"><img src="docs/gifs/g1_walk.gif" width="260" alt="Walk forward and sideways"><br><sub>Walk, forward and sideways, at 80 % speed</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_boxing.gif" width="260" alt="Boxing"><br><sub>Boxing, at 80 % speed</sub></td>
+    <td align="center"><img src="docs/gifs/g1_balance.gif" width="260" alt="Balance on one leg"><br><sub>Balance on one leg, at 60 % speed</sub></td>
+    <td align="center"><img src="docs/gifs/g1_sweep.gif" width="260" alt="Sweep the floor"><br><sub>Sweep the floor</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_signals.gif" width="260" alt="Basketball signals"><br><sub>Basketball signals</sub></td>
   </tr>
 </table>
 
@@ -363,14 +388,14 @@ uv run python -m hm_ddp.examples.retarget reach_down --push 0 20
 uv run python -m hm_ddp.examples.retarget --bvh other.bvh --from 2 --to 5  # and --steps if the feet move
 ```
 
-The eight clips come from six recordings of the CMU motion capture database
+The 13 clips come from 11 recordings of the CMU motion capture database
 (`examples/assets/cmu_mocap`, free to use). The code is in `examples/retarget.py`:
 
 1. **Fit.** Inverse kinematics matches G1 to the person frame by frame: the directions of the
    trunk, pelvis and arms, the height of the hips scaled to G1, both feet in place, the
    centre of mass over the feet, and arms and legs that do
    not touch. It ignores forces. Clips are eased in and out of rest.
-   For the dances, it first reads from the recording when and where each foot stands. The feet
+   For the clips with steps, it first reads from the recording when and where each foot stands. The feet
    stay flat in these places, and the centre of mass moves over the standing foot in time.
 2. **Plan.** MPC on the planning model gives a first valid motion, and the solver improves the
    whole motion at once, within the torque, joint and self-collision limits. It relies on 80 %
@@ -396,6 +421,21 @@ those runs out. The dances use other cost weights, so do not compare their costs
 three clips were planned at the same time, `golf` and `wash` together, and `scoop` and
 `charleston` alone. `lambada` shared the computer with another plan.
 
+The next five were added later, and on another computer, so the two tables do not compare:
+
+| Clip | Length | Cost, first to final | Planning | Joint error to the fit (RMS) | with pushes | Stays up |
+| --- | --- | --- | --- | --- | --- | --- |
+| `signals` | 5.5 s | 0.284 to 0.270 | 25 s | 1.3 deg | 1.4 to 1.7 deg | 3 of 4 |
+| `sweep` | 5.5 s | 0.316 to 0.288 | 102 s | 2.3 deg | 1.8 to 3.1 deg | 3 of 4 |
+| `walk` | 7.0 s | 0.310 to 0.281 | 146 s | 1.1 deg | 3.0 to 4.7 deg | 3 of 4 |
+| `boxing` | 4.9 s | 1.142 to 1.138 | 102 s | 2.4 deg | 5.0 deg | 2 of 4 |
+| `balance` | 14.7 s | 2.548 to 2.467 | 268 s | 1.3 deg | 1.7 to 1.8 deg | 3 of 4 |
+
+All five stay up without a push. This was on a Linux PC, with three plans at the same time on 10
+threads each. There, a plan of the MPC takes about 30 ms instead of 14 ms, longer than the 20 ms
+after which the next one is due. The robot then acts on older plans, which probably causes some of
+the 6 falls in 15 pushes.
+
 <details>
 <summary><b>Notes and limits</b></summary>
 
@@ -411,7 +451,11 @@ three clips were planned at the same time, `golf` and `wash` together, and `scoo
   its arms further from the body than the dancers do.
 - At full speed, G1 also completes the `charleston`, but a standing foot slides up to 21 cm
   instead of 2 cm. A cartoon-like dance with deep lunges (`120_06`) made G1 fall at 60, 80 and 100 % speed.
-- The footholds of a dance are fixed: unlike in walking, G1 takes no extra steps after a push.
+- Three more clips are left out because they work only by luck: a soccer kick (`10_01`), a soldier's march
+  (`20_07`) and sword play (`02_08`). Differences in the last digit of the fit decide whether G1 falls
+  in the first MPC run or bends an ankle past its limit. Playing them slower did not help.
+- `balance` is played forward and then backward, because the recording ends on one leg.
+- The footholds of a clip are fixed: unlike in walking under MPC, G1 takes no extra steps after a push.
 - The fit matches directions, not places, so hands do not reach the same points as the person's:
   in `reach_down`, G1's hand stops 16 cm above the floor.
 - With contacts the solver rarely meets its strict stopping test. Planning stops once the motion
@@ -447,6 +491,13 @@ This mostly happens with contacts, whose kinks (touching, sticking and slipping)
 make multiple shooting zigzag forever. Merging is off for float32 backends unless
 `Options.merge` is set, because it gives up batching over the phases.
 
+`Options(damping=True)` is another way to deal with those kinks. It keeps a damping weight on the
+control step and adapts it to how the last step went, instead of cutting an overlong step down in
+every iteration, and it accepts a minimum that lies on a kink (`Result.kinks`). The walk
+without a step schedule uses it, together with `Problem(inside=)`, which refuses any step that
+leaves a given set, there the contact pattern. See sections 6.7 and 11 of
+[docs/algorithm.md](docs/algorithm.md).
+
 Differences from the MATLAB solvers: phases do not wait for each other, gaps are
 closed gradually and are part of the line search, input limits are handled by the
 penalty instead of clamping, and terminal equalities are enforced.
@@ -465,12 +516,76 @@ plans, which helps when the real contacts differ from the planned ones.
 Keep one phase per time step (the default). With 10 phases and a plan every 40 ms the
 robot fell even without a push.
 
+## Random search
+
+The solver follows gradients, so it does not find a motion in which a contact first has to be
+given up: a foot that lifts to step, or a finger that lets go to grip again. The walk without a
+step schedule and the cube in the hand get these from a random search (`search.py`), which is not
+part of the solver:
+
+1. From the current state, simulate several hundred random changes of the planned joint
+   targets for about 0.5 s. A change is a few random knots joined by straight lines, of a random
+   size and for a random part of the joints.
+2. Give each the average of a cost over its states. The walk then searches twice more around
+   the average of its 10 best.
+3. Carry out the first 40 or 50 ms of the best, and search again from the new state.
+
+For the walk, half of the candidates are random steps of random legs instead, and the walk that
+is found only supplies the step times and footholds; the solver finds the motion. For the cube,
+the 12 best candidates are simulated again at a finer time step with less, normal and more
+friction before one is carried out. The numbers and the costs are in
+[docs/algorithm.md](docs/algorithm.md#11-random-search-searchpy).
+
+## Smoothed Jacobians (optional)
+
+At a contact, the exact Jacobians only describe the side that the state is on: before a finger
+touches, it has no effect on the object, so the solver has no reason to move it there.
+`Smoothed` (`smoothing.py`) wraps any backend and averages its Jacobians over changes of
+the state and the control, which also sees the contacts nearby. This is the bundled gradient of
+Suh, Pang and Tedrake, [Bundled Gradients through Contact via Randomized
+Smoothing](https://arxiv.org/abs/2109.05143) (RA-L 2022).
+
+```python
+from hm_ddp import HMDDP, MujocoCPU, Smoothed
+
+dyn = MujocoCPU(model)
+smooth = Smoothed(dyn, sigma=(0.05, 0.1, 0.5), decay=0.9)  # positions, velocities, controls
+r = HMDDP(smooth, problem).solve(xs, us)
+r = HMDDP(dyn, problem).solve(r.xs, r.us)  # then with the exact Jacobians
+```
+
+- `method="difference"` (default) takes central differences with the step `sigma`. It costs as
+  much as the exact Jacobians and uses no random numbers, but only sees a contact that is closer
+  than `sigma` along one direction of the state.
+- `method="fit"` fits the Jacobians by least squares to simulated steps from random changes, four
+  per direction, at twice that cost. `method="average"` averages the backend's Jacobians at 8
+  random changes, at 8 times that cost. These two are the paper's.
+- Each linearization multiplies the changes by `decay`; below 0.1 % of `sigma` the Jacobians are
+  exact again.
+- Only the Jacobians change: the simulation is the backend's, so the result is a motion of the
+  simulator. But the solver's step is then not exact for its cost, and it may not converge until
+  the changes have decayed. Solve again with the backend itself, as above.
+
+```sh
+uv run python -m hm_ddp.examples.push           # exact: nothing moves
+uv run python -m hm_ddp.examples.push --smooth  # the ball pushes the box to the goal
+```
+
+In `examples/push.py` a ball has to push a box 20 cm and starts 3 cm away from it, with a guess in
+which nothing moves. With the exact Jacobians the solver stops at once at a cost of 20.2. With
+smoothed ones the box ends at the goal, at a cost of 0.069.
+
+Besides this example it has been tried on the walk without a step schedule, where it gave no clear
+gain and is no longer used. It has not been tried on the cube or the other tasks.
+
 ## Layout
 
 | File | Contents |
 | --- | --- |
 | `dynamics.py` | Batched `step` / `linearize` interface and the CPU MuJoCo backend |
 | `warp_dynamics.py` | MuJoCo Warp backend, one world per batch row |
+| `smoothing.py` | `Smoothed`: Jacobians averaged over random changes of the state (optional) |
+| `search.py` | What the random searches of the walk and the cube share |
 | `penalty.py` | The augmented barrier |
 | `statespace.py` | State differences for free and ball joints (rotations) |
 | `problem.py` | Cost and constraints |
@@ -491,17 +606,19 @@ robot fell even without a push.
 - The first run takes about 2 s longer while Numba compiles; the result is cached.
 - Solutions are local: a restart only follows an infeasible result, not a poor one.
 - Models with plugin states or delays are rejected.
-- The Warp backend has only been run on Warp's CPU device. The CUDA path (which
-  records the step as a graph) is untested.
+- On CUDA, the Warp backend has only run its tests and `tools/benchmark_gpu.py`, on one RTX 4060.
+  There, 2,048 worlds of `quadruped` step 5 times as fast as on 32 CPU threads, but the hand with
+  the cube steps half as fast.
 - With Warp, only the simulation runs on the GPU. States are copied to and from the
-  host at every step, and the backward pass runs on the CPU.
+  host at every step, and the backward pass runs on the CPU. In the benchmark both cost less
+  than the simulation.
 - With contacts, solutions depend on the options more than usual: different phase counts
   end in slightly different local optima.
 - The solver does not find by itself how to let go and grip again; `examples/inhand.py` uses a
   random search for that.
 - The solver does not choose which feet step or when; the trot follows a given
-  schedule, and `examples/quadruped_walk.py` gets one from a random search, which is not
-  reliable yet. For G1, a separate rule moves the footholds, and the step times stay fixed.
+  schedule, and `examples/quadruped_walk.py` gets one from a random search, which does not
+  work for every seed. For G1, a separate rule moves the footholds, and the step times stay fixed.
 - A single plan is not a controller: with only the feedback gains of `quadruped_trot`, a
   5 N s push makes the robot fall or stray. Use `MPC` for that.
 - Loaded feet creep because MuJoCo's friction is soft, still by 6 to 10 cm over the 1.2 m trot

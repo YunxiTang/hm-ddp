@@ -25,6 +25,10 @@ class Problem:
     ``(x_N - goal)[terminal_idx]`` followed by ``terminal_fn(x)``, whose Jacobian
     ``terminal_jac(x)`` is (m, ndx). Without ``path_jac`` or ``terminal_jac``, finite
     differences are used, which call the constraint ``2 * (ndx + nu)`` times as often.
+
+    ``inside`` maps motions (..., N+1, nx), (..., N, nu) to booleans, and the solver refuses
+    a step to a motion where it is false. It is for limits that must hold at every iterate
+    and not only at the end, such as a contact pattern; the guess has to be inside.
     """
 
     x0: np.ndarray
@@ -39,6 +43,7 @@ class Problem:
     terminal_fn: Callable | None = None
     terminal_jac: Callable | None = None
     uref: np.ndarray | float = 0.0
+    inside: Callable | None = None
 
     @property
     def goal(self):

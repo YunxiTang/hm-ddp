@@ -29,18 +29,37 @@ class Dynamics(Protocol):
         """Return A (B, ndx, ndx) and B (B, ndx, nu) at each row."""
 
 
-def central_difference(step, space, x, u, eps):
+JUMP = 10.0  # a jump: the changes to the two sides differ by more than this factor
+
+
+def central_difference(step, space, x, u, eps, skip_jumps=False):
     """Linearize ``step`` using one batch of 2 * B * (ndx + nu) single steps.
 
     ``eps`` is one step size, or an array with one for each of the ndx + nu directions.
+
+    Where a contact is just being made, the next state jumps when the state changes a little to
+    one side, and the central difference is that jump divided by ``eps``: millions, where the
+    other entries are tens. With ``skip_jumps`` such a column is the one-sided difference to the
+    side without the jump, which costs B more steps.
     """
     nb, ndx, nu = len(x), space.ndx, u.shape[1]
     n = ndx + nu
     d = eps * np.concatenate([np.eye(n), -np.eye(n)])
     xp = space.integrate(x[:, None], d[None, :, :ndx]).reshape(-1, space.nx)
     up = (u[:, None] + d[None, :, ndx:]).reshape(-1, nu)
-    y = step(xp, up).reshape(nb, 2, n, space.nx)
-    jac = np.swapaxes(space.diff(y[:, 0], y[:, 1]), 1, 2) / (2 * eps)
+    if not skip_jumps:
+        y = step(xp, up).reshape(nb, 2, n, space.nx)
+        jac = np.swapaxes(space.diff(y[:, 0], y[:, 1]), 1, 2) / (2 * eps)
+        return jac[:, :, :ndx], jac[:, :, ndx:]
+    y = step(np.concatenate([xp, x]), np.concatenate([up, u]))
+    y, y0 = y[: len(xp)].reshape(nb, 2, n, space.nx), y[len(xp) :, None]
+    both = space.diff(y[:, 0], y[:, 1]) / 2
+    sides = np.stack([space.diff(y[:, 0], y0), space.diff(y0, y[:, 1])])  # (2, B, n, ndx)
+    with np.errstate(invalid="ignore"):
+        size = np.linalg.norm(sides, axis=-1)
+        jump = (size.max(0) > JUMP * size.min(0)) & (size.max(0) > 1e-9)
+    near = np.take_along_axis(sides, size.argmin(0)[None, ..., None], axis=0)[0]
+    jac = np.swapaxes(np.where(jump[..., None], near, both), 1, 2) / eps
     return jac[:, :, :ndx], jac[:, :, ndx:]
 
 
@@ -63,7 +82,12 @@ class MujocoCPU:
     max_value = 1e6  # states or controls beyond this count as diverged
 
     def __init__(self, model: mujoco.MjModel, nthread: int | None = None, eps: float = 1e-6,
-                 central: bool = True):
+                 central: bool = True, skip_jumps: bool = False):
+        """``skip_jumps`` keeps a contact that is just being made out of the Jacobians, see
+        ``central_difference``. It needs ``central``."""
+        if skip_jumps and not central:
+            raise ValueError("skip_jumps needs central differences")
+        self.skip_jumps = skip_jumps
         self.space = StateSpace(model)
         # By default MuJoCo resets a diverged state to qpos0, which would look like a
         # valid step. ``step`` returns NaN for such rows instead.
@@ -109,6 +133,8 @@ class MujocoCPU:
         return y
 
     def linearize(self, x, u):
+        if self.skip_jumps:
+            return central_difference(self.step, self.space, x, u, self.eps, skip_jumps=True)
         return self.difference(self.step, self.space, x, u, self.eps)
 
     def close(self):

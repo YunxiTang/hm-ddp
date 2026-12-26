@@ -138,3 +138,25 @@ def test_backward_rejects_indefinite():
     args = (I, I, z, z, z, I, -5 * I, 0 * I, np.zeros(2), np.eye(2))
     assert not backward(*args, 0.0)[0]
     assert backward(*args, 10.0)[0]
+
+
+def test_skip_jumps_leaves_a_new_contact_out_of_the_jacobian():
+    import mujoco
+
+    model = mujoco.MjModel.from_xml_string("""<mujoco><option timestep="0.01"/><worldbody>
+      <geom type="plane" size="1 1 1"/>
+      <body><joint name="z" type="slide" axis="0 0 1"/><geom type="sphere" size="0.03" mass="2"/></body>
+    </worldbody><actuator><motor joint="z"/></actuator></mujoco>""")
+    x, u = np.array([[0.03, -0.7]]), np.zeros((1, 1))  # touches the floor, on the way down
+    A, _ = MujocoCPU(model, nthread=1).linearize(x, u)
+    assert np.abs(A).max() > 1e4  # the jump of the speed, divided by the step
+    A, B = MujocoCPU(model, nthread=1, skip_jumps=True).linearize(x, u)
+    assert np.abs(A).max() < 100 and np.isfinite(B).all()
+    # where there is no jump, nothing changes
+    rng = np.random.default_rng(0)
+    x, u = rng.normal(size=(5, 6)), rng.uniform(0.1, 5, size=(5, 2))
+    for a, b in zip(MujocoCPU(make_model(), nthread=1, skip_jumps=True).linearize(x, u),
+                    MujocoCPU(make_model(), nthread=1).linearize(x, u)):
+        np.testing.assert_array_equal(a, b)
+    with pytest.raises(ValueError, match="central"):
+        MujocoCPU(model, central=False, skip_jumps=True)

@@ -3,9 +3,11 @@
 1. ``search``: at every 40 ms, simulate random joint motions and random steps for 0.4 s, and
    follow the best one. This finds a walk, but with sliding feet and jerky motion.
 2. ``sketch``: read the step times and footholds off that walk. A foot that was dragged gets extra steps.
-3. ``refine``: HM-DDP solves for the whole motion, with friction made stiffer in stages.
+3. ``refine``: HM-DDP solves for the whole motion, first freely and then with the contacts of
+   that motion kept, which is what lets it converge.
 
-Some seeds fail. With several ``--seeds``, the valid walk that slides least is kept.
+Some seeds fail. With several ``--seeds``, the valid walk that slides least is kept. If none of
+them is valid, ``--tries`` further seeds are tried until one is.
 """
 
 import argparse
@@ -13,11 +15,11 @@ import time
 
 import mujoco
 import numpy as np
-from mujoco import rollout
 from scipy.ndimage import gaussian_filter1d
 
-from hm_ddp import HMDDP, MujocoCPU, Options, Problem
-from hm_ddp.examples.systems import FEET, FOOTPRINT, LEG_TORQUE, LEGS, anymal, anymal_spec, bounds, settle, stance
+from hm_ddp import HMDDP, MujocoCPU, Options, Problem, search
+from hm_ddp.examples.systems import (FEET, FOOTPRINT, LEG_TORQUE, LEGS, ContactPattern, NoSlip, anymal, anymal_spec, bounds,
+                                     settle, stance)
 from hm_ddp.examples.video import add_geom, save_video
 from hm_ddp.statespace import StateSpace
 
@@ -26,8 +28,10 @@ RADIUS = 0.027  # height of a foot's centre when it stands
 KP, KD = 100.0, 4.0  # joint controller of the search
 WINDOW, KNOTS, EVERY = 40, 4, 4  # steps simulated, knots of a random motion, steps followed
 ELITE, ROUNDS, SPREAD = 10, 2, 0.35
-# (impratio, steps per phase to try). Stiffer friction from the start takes far longer.
-STAGES = ((10, (2,)), (30, (8, 4, 2)), (45, (8, 4)))
+# How stiff MuJoCo's friction is; loaded feet creep more the softer it is. The free solve gets
+# stuck early with stiff friction, so it is never stiffer than SOFT, and the second falls back on it.
+IMPRATIO, SOFT = 100, 45
+SWITCHES = 3  # how often the second solve is repeated with the contacts that blocked it switched
 REACH = 0.1  # m; walks whose footholds are further out of reach are not refined
 COLORS = ((0.9, 0.2, 0.2, 1), (0.2, 0.4, 0.9, 1), (0.95, 0.6, 0.1, 1), (0.2, 0.7, 0.3, 1))
 
@@ -53,9 +57,9 @@ def foot_positions(model, xs):
 
 
 def sliding(model, xs):
-    """Metres that each foot moves along the floor while it touches it."""
+    """Metres that each foot moves along the floor while it touches it, however lightly."""
     feet = foot_positions(model, xs)
-    down = feet[..., 2] < RADIUS
+    down = feet[..., 2] < model.geom_size[[model.geom(f).id for f in FEET], 0]
     step = np.linalg.norm(np.diff(feet[..., :2], axis=0), axis=-1)
     return (step * (down[1:] & down[:-1])).sum(0)
 
@@ -77,10 +81,7 @@ class Search:
         self.sag = hold / KP
         self.rest = self.x0[7:19].copy()
         self.stand = self.rest + self.sag  # targets that keep it standing
-        self.data = [mujoco.MjData(m) for _ in range(threads)]
-        self.nstate = mujoco.mj_stateSize(m, mujoco.mjtState.mjSTATE_FULLPHYSICS)
-        at = np.arange(WINDOW) * (KNOTS - 1) / WINDOW
-        self.shape = np.maximum(0, 1 - np.abs(at[:, None] - np.arange(KNOTS)))
+        self.pool, self.shape = search.Simulator(m, threads), search.shape(WINDOW, KNOTS)
         # joint motion for a small foot motion, at the standing pose
         d, J, self.inverse = mujoco.MjData(m), np.zeros((3, m.nv)), []
         d.qpos[:] = self.x0[:19]
@@ -89,11 +90,9 @@ class Search:
             mujoco.mj_jacGeom(m, d, J, None, m.geom(f).id)
             self.inverse.append(np.linalg.inv(J[:, 6 + 3 * i : 9 + 3 * i]))
 
-    def simulate(self, pool, x, us):
-        full = np.zeros((len(us), self.nstate))
-        full[:, 1 : 1 + len(x)] = x
-        out, sensors = pool.rollout(self.model, self.data, full, us)
-        return out[:, :, 1 : 1 + len(x)], sensors.reshape(*sensors.shape[:2], 4, 2, 3)
+    def simulate(self, x, us):
+        xs, sensors = self.pool(self.model, x, us)
+        return xs, sensors.reshape(*sensors.shape[:2], 4, 2, 3)
 
     def cost(self, xs, sensors, x):
         x0, goal = self.x0, self.x0[0] + DISTANCE
@@ -144,30 +143,21 @@ class Search:
         """States of the walk that was found, one per 10 ms. It stops early if the robot falls."""
         rng, n, half = np.random.default_rng(seed), self.samples, self.samples // 2
         x, us, xs = self.x0.copy(), np.tile(self.stand, (WINDOW, 1)), [self.x0]
-        with rollout.Rollout(nthread=self.threads) as pool:
-            while (len(xs) - 1) * 0.01 < duration and x[2] > 0.25:
-                size = rng.choice([0.15, 0.5, 1.0], size=(n, 1, 1)) * SPREAD
-                some = (rng.random((n, 1, 4)) < rng.choice([0.3, 0.6, 1.0], size=(n, 1, 1))).repeat(3, -1)
-                knots = rng.normal(size=(n, KNOTS, 12)) * size * some
-                knots[0] = 0
-                tries = us + self.shape @ knots
-                noise = 0.3 * (tries[half:] - us)
-                tries[half:] = us[0] + self.random_steps(rng, x, n - half) + noise * (rng.random((n - half, 1, 1)) < 0.5)
-                tries[1] = self.stand
-                c = self.cost(*self.simulate(pool, x, tries), x)
-                for _ in range(ROUNDS):  # search again around the average of the best
-                    best = tries[np.argmin(c)]
-                    i = np.argsort(c)[:ELITE]
-                    w = np.exp(-(c[i] - c[i[0]]) / (c[i[-1]] - c[i[0]] + 1e-9) * 3)
-                    mean = np.einsum("i,ijk->jk", w / w.sum(), tries[i])
-                    knots = rng.normal(size=(half, KNOTS, 12)) * SPREAD * rng.choice([0.05, 0.15, 0.3], size=(half, 1, 1))
-                    tries = mean + self.shape @ knots
-                    tries[0], tries[1] = mean, best
-                    c = self.cost(*self.simulate(pool, x, tries), x)
-                us = tries[np.argmin(c)]
-                done = self.simulate(pool, x, us[None])[0][0, :EVERY]
-                xs += list(done)
-                x, us = done[-1], np.r_[us[EVERY:], np.tile(us[-1], (EVERY, 1))]
+        while (len(xs) - 1) * 0.01 < duration and x[2] > 0.25:
+            tries = us + self.shape @ search.changes(rng, n, KNOTS, 4, [0.15, 0.5, 1.0], SPREAD, repeat=3)
+            noise = 0.3 * (tries[half:] - us)
+            tries[half:] = us[0] + self.random_steps(rng, x, n - half) + noise * (rng.random((n - half, 1, 1)) < 0.5)
+            tries[1] = self.stand
+            c = self.cost(*self.simulate(x, tries), x)
+            for _ in range(ROUNDS):  # search again around the average of the best
+                best, mean = tries[np.argmin(c)], search.average(tries, c, ELITE)
+                tries = mean + self.shape @ search.small_changes(rng, half, KNOTS, 12, SPREAD)
+                tries[0], tries[1] = mean, best
+                c = self.cost(*self.simulate(x, tries), x)
+            us = tries[np.argmin(c)]
+            done = self.simulate(x, us[None])[0][0, :EVERY]
+            xs += list(done)
+            x, us = done[-1], np.r_[us[EVERY:], np.tile(us[-1], (EVERY, 1))]
         return np.array(xs)
 
 
@@ -199,8 +189,9 @@ def footholds(found, feet, lift=0.07, longest=45, drag=0.15, extra=35):
     A foot that ``found`` drags further than ``drag`` gets an extra step in the middle, at the
     time when the fewest other feet are in the air.
     """
-    n, target, swings = len(found), np.empty_like(found), []
+    n, target, swings = len(found), np.full_like(found, np.nan), []
     ups = np.array([step_times(found[:, i], longest) for i in range(4)]).T
+    ups[0] = ups[-1] = False  # a foot in the air at the end lands there in the last step
     for i in range(4):
         for a, b in runs(~ups[:, i]):
             moved = found[b - 1, i, 0] - found[a, i, 0]
@@ -255,35 +246,89 @@ def valid(r):
     return r.max_violation < 1e-6 and r.max_gap < 1e-8 and r.terminal_error < 1e-3
 
 
-def refine(found, threads=None):
-    """Returns (model, result, step times); the result is None if no stage gave a valid motion."""
+def settled(touching, margin=3):
+    """Where a foot touches the floor (N, feet) and has done so, and will, for ``margin`` steps."""
+    on = np.asarray(touching, bool).copy()
+    for shift in range(1, margin + 1):
+        on[shift:] &= touching[:-shift]
+        on[:-shift] &= touching[shift:]
+    return on
+
+
+def refine(found, threads=None, impratio=IMPRATIO, slip=0.0):
+    """Returns (model, result, step times); the result is None if the motion found is not valid.
+
+    Two solves. The first is free: contacts may change, and it stops where it cannot go on,
+    usually at a foot that just touches the floor, since MuJoCo switches a contact force on at
+    once. The second keeps the contact pattern of that motion (``ContactPattern``), so that the
+    dynamics have no jumps wherever it goes, and converges. If it does not, the contacts that
+    block it are switched and it goes on from there. If that does not help either, it is solved
+    with softer friction first; ``model.opt.impratio`` says which friction the result is for.
+    With ``slip`` (m/s) a last solve also limits the horizontal speed of the feet that stand. If
+    it does not give a valid motion, the one before is returned.
+    """
     model = anymal()
+    model.opt.impratio = min(impratio, SOFT)
     x0, hold, feet = start()
-    xs, swings = sketch(model, found, x0, feet)
+    ref, swings = sketch(model, found, x0, feet)
     target, _ = footholds(foot_positions(model, found), feet)
-    miss = np.abs(foot_positions(model, xs) - target).max()
+    miss = np.abs(foot_positions(model, ref) - target).max()
     if miss > REACH:  # a foot was dragged too far instead of stepping
         print(f"  skipped: the legs miss the footholds by {100 * miss:.0f} cm", flush=True)
         return model, None, swings
-    N, us, best, friction = len(xs) - 1, np.tile(hold, (len(xs) - 1, 1)), None, None
+    N = len(ref) - 1
+    cost = dict(Q=np.diag(np.r_[[20] * 6, [2] * 12, [0.02] * 18]), R=1e-4 * np.eye(12),
+                Qf=np.diag(np.r_[[20] * 6, [2] * 12, [1] * 18]), terminal_idx=(0, 1, 2, 3, 4, 5), uref=hold)
     path, path_jac = bounds([LEG_TORQUE] * 12, 36)
-    p = Problem(x0, xs, N, Q=np.diag(np.r_[[20] * 6, [2] * 12, [0.02] * 18]), R=1e-4 * np.eye(12),
-                Qf=np.diag(np.r_[[20] * 6, [2] * 12, [1] * 18]), path=path, path_jac=path_jac,
-                terminal_idx=(0, 1, 2, 3, 4, 5), uref=hold)
-    for impratio, lengths in STAGES:
+    free = Problem(x0, ref, N, path=path, path_jac=path_jac, **cost)
+    # A finite-difference step far below the distance to the next kink of the friction model
+    dyn = MujocoCPU(model, nthread=threads, eps=1e-8)
+    r = HMDDP(dyn, free, Options(phases=N // 2, max_outer=2, restarts=0, damping=True)).solve(ref, np.tile(hold, (N, 1)))
+    print(f"  free: {len(r.history)} iterations, largest gap {r.max_gap:.0e}", flush=True)
+    dyn.close()
+
+    # With one step per phase the states stay as they are, in the contact pattern, whatever changes
+    options = Options(phases=N, max_outer=20, restarts=0, damping=True)
+
+    def solve(what, r, impratio, keep, *more):
+        extra = [keep, *more]
+        path, path_jac = bounds([LEG_TORQUE] * 12, 36, extra=lambda x: np.concatenate([c(x) for c in extra], -1),
+                                extra_jac=lambda x: np.concatenate([c.jac(x) for c in extra], -2))
+        p = Problem(x0, ref, N, path=path, path_jac=path_jac, inside=keep.inside, **cost)
         model.opt.impratio = impratio
-        for length in lengths:  # always from the last valid motion
-            options = Options(phases=N // length, max_outer=12, restarts=0)
-            r = HMDDP(MujocoCPU(model, nthread=threads), p, options).solve(xs, us)
-            slide = f" feet slide {100 * sliding(model, r.xs).sum():.0f} cm in total" if valid(r) else ""
-            print(f"  impratio {impratio}, {length} steps per phase: {'valid' if valid(r) else 'NOT valid'}, "
-                  f"cost={r.cost:.3f} iterations={len(r.history)}{slide}", flush=True)
-            if valid(r):
-                best, friction, xs, us = r, impratio, r.xs, r.us
+        dyn = MujocoCPU(model, nthread=threads, eps=1e-8)
+        r = HMDDP(dyn, p, options).solve(r.xs, r.us)
+        dyn.close()
+        slide = f", feet slide {100 * sliding(model, r.xs).sum():.0f} cm in total" if valid(r) else ""
+        print(f"  impratio {impratio:g}, {what}: {'valid' if valid(r) else 'NOT valid'} ({r.status}), "
+              f"cost={r.cost:.3f} iterations={len(r.history)}{slide}", flush=True)
+        return r
+
+    def keep_contacts(r, impratio):
+        """The solve with the contact pattern of ``r`` kept: (result or None, pattern)."""
+        keep = ContactPattern.of(model, FEET, r.xs)
+        r = solve("contact pattern kept", r, impratio, keep)
+        for _ in range(SWITCHES):
+            blocking = [] if valid(r) else keep.blocking(r.xs, r.penalty.lam[:, -4:])
+            if not blocking:
                 break
-        else:
-            break
-    model.opt.impratio = friction or STAGES[0][0]
+            keep, r.xs = keep.switched(r.xs, blocking)
+            r = solve("switched " + ", ".join(f"{FEET[i]} at step {t}" for t, i in blocking), r, impratio, keep)
+        return (r if valid(r) else None), keep
+
+    best, keep = keep_contacts(r, impratio)
+    if best is None and impratio > SOFT:
+        best, keep = keep_contacts(r, SOFT)
+        impratio, stiff = SOFT, impratio
+        if best:
+            r, pattern = keep_contacts(best, stiff)
+            if r:
+                best, keep, impratio = r, pattern, stiff
+    if best and slip:
+        r = solve(f"standing feet below {100 * slip:g} cm/s", best, impratio, keep,
+                  NoSlip(model, FEET, settled(keep.sign > 0), slip))
+        best = r if valid(r) else best
+    model.opt.impratio = impratio
     return model, best, swings
 
 
@@ -305,22 +350,30 @@ def contact_dots(model, xs):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seeds", type=int, nargs="+", default=[4])
+    ap.add_argument("--tries", type=int, default=0,
+                    help="further seeds to try, counting on from the largest, until a walk is valid")
     ap.add_argument("--samples", type=int, default=1024)
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--impratio", type=float, default=IMPRATIO,
+                    help="friction stiffness of the final solve; softer friction slides more")
+    ap.add_argument("--slip", type=float, default=0.0, metavar="M/S",
+                    help="also limit the speed of standing feet, e.g. 0.08")
     ap.add_argument("--save", metavar="NPZ")
     ap.add_argument("--video", metavar="MP4")
     args = ap.parse_args()
 
-    search, best = Search(args.samples, args.threads), None
-    for seed in args.seeds:
+    finder, best = Search(args.samples, args.threads), None
+    for seed in [*args.seeds, *range(max(args.seeds) + 1, max(args.seeds) + 1 + args.tries)]:
+        if best is not None and seed not in args.seeds:
+            break
         t0 = time.perf_counter()
-        found = search.run(seed)
+        found = finder.run(seed)
         fell = found[-1, 2] < 0.35
         print(f"seed {seed}: {'FELL' if fell else 'walked'} {found[-1, 0] - found[0, 0]:.2f} m "
               f"in the search ({time.perf_counter() - t0:.0f} s)", flush=True)
         if fell:
             continue
-        model, r, swings = refine(found, args.threads)
+        model, r, swings = refine(found, args.threads, args.impratio, args.slip)
         if r is None:
             continue
         slide = sliding(model, r.xs)
@@ -330,7 +383,7 @@ def main():
         if best is None or slide.sum() < best[0]:
             best = slide.sum(), seed, model, r
     if best is None:
-        raise SystemExit("no valid walk; try other --seeds")
+        raise SystemExit("no valid walk; try other --seeds, or more with --tries")
     _, seed, model, r = best
     # simulate the torques again, so that the video shows the simulator and not the plan
     dyn, xs = MujocoCPU(model, nthread=1), [r.xs[0]]

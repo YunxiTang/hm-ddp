@@ -15,6 +15,7 @@ implemented in `src/hm_ddp/`; the file for each part is given in its heading.
 - [8. Tolerances and float32](#8-tolerances-and-float32)
 - [9. Model predictive control](#9-model-predictive-control-mpcpy)
 - [10. Default options](#10-default-options)
+- [11. Random search](#11-random-search-searchpy)
 
 ## 1. Problem (`problem.py`)
 
@@ -61,13 +62,46 @@ The solver only needs two batched operations on a backend:
 - `linearize(x, u)`: $A_t = \partial f / \partial x$, $B_t = \partial f / \partial u$ by
   finite differences in the tangent space, all time steps in **one batch**:
   - central differences (default): $2 N (n_{dx} + n_u)$ steps, error $O(\varepsilon^2)$;
-  - forward differences (`central=False`): $N (n_{dx} + n_u + 1)$ steps, half the cost.
+  - forward differences (`central=False`): $N (n_{dx} + n_u + 1)$ steps, half the cost;
+  - `skip_jumps=True`: central, but one-sided in the directions where the state jumps to one
+    side because a contact is just being made. The central difference there is the jump divided
+    by $2\varepsilon$, in the millions.
+
+  MuJoCo has no analytic derivatives of a step (`mjd_transitionFD` uses finite differences too),
+  and MuJoCo Warp 4.2 registers none. With contacts, $\varepsilon$ (`eps`) should be small: a
+  difference across a kink mixes both sides. The walk uses $10^{-8}$ instead of $10^{-6}$.
 
 `warp_dynamics.py` implements the same interface with MuJoCo Warp (one world per
 batch row, float32).
 
 Second derivatives of the dynamics and of the constraints are never used: this is
 iLQR / Gauss-Newton DDP.
+
+### Smoothed Jacobians (`smoothing.py`, optional)
+
+`Smoothed(dyn, sigma)` replaces `linearize` by the bundled gradient of Suh, Pang and Tedrake
+(arXiv:2109.05143), and leaves `step` as it is.
+
+- `method="difference"` (default): central differences with the step $\sigma_j$ in direction
+  $j$, which is the average of the exact column over $[-\sigma_j, \sigma_j]$ along that
+  direction. The cost is that of the exact Jacobians, and there are no random numbers.
+
+The other two are the paper's, with changes
+$w_i \sim \mathcal N(0, \operatorname{diag}(\sigma^2))$ of the state (in the tangent space) and
+the control, drawn in pairs $\pm w_i$:
+
+- `method="fit"`: $[A_t\ B_t] = \arg\min_J \sum_i \lVert f(z_t \oplus w_i) \ominus f(z_t) - J w_i \rVert^2$,
+  with $z_t = (x_t, u_t)$, from $N \ge 2 (n_{dx} + n_u)$ steps per time step (by default twice that,
+  which is twice the cost of central differences). Diverged samples are left out.
+- `method="average"`: $[A_t\ B_t] = \frac{1}{N} \sum_i \partial f / \partial z\,(z_t \oplus w_i)$, from $N$
+  linearizations (by default 8). At a jump of $f$ this misses the jump; the other two do not.
+
+Call $k$ of `linearize` uses $\sigma\,\texttt{decay}^k$, and the exact Jacobians once that
+factor is below `exact_below` ($10^{-3}$). While $\sigma > 0$ the step of the inner loop is a
+descent direction of the smoothed problem, not of the simulated one, so the line search can fail
+and the stop test of section 6 says little. The paper solves a QP at every step of a rollout
+instead of a backward pass; here the smoothed Jacobians go into the same backward pass and line
+search as the exact ones.
 
 ## 4. The augmented barrier (`penalty.py`)
 
@@ -267,6 +301,40 @@ passes, $\mu$ grows and the iteration is repeated.
 If `max_small` (8) steps in a row have $\alpha < 0.1$ and there is more than one phase,
 the inner loop stops early so the phases can be merged.
 
+### 6.7 Damping (`Options.damping`, optional)
+
+By default $\mu$ is only raised after every step size has failed, and falls again after any
+success. With contacts this makes the solver crawl. The control cost is small, so the full step
+changes the torques by several N m for a tiny predicted gain, leaves the region where the linear
+model holds, and is cut to a few percent of its length in every iteration. With `damping`,
+$\mu$ is kept and follows how the last step went:
+
+| Last iteration | $\mu$ |
+| --- | --- |
+| the full step passed | divided by 3 |
+| $\alpha < \tfrac12$ | times 10 |
+| no step passed | times 10, and the iteration is repeated |
+
+Only the step sizes 1 to $\tfrac18$ are tried, and the next inner solve starts with at most
+$\mu = 10^{-2}$. A damped step is small everywhere, so the predicted decrease of the step without
+damping decides about convergence.
+
+If the minimum lies on a kink of the dynamics, the gradient does not vanish there and the test of
+section 6.3 is never met. Two signs of that also end the inner solve:
+
+- $\mu$ passes $10^8$: no step lowers the merit, however small;
+- the last 10 steps together lowered the merit by less than the inner tolerance.
+
+Small gaps may be left at such a point. They are closed as in section 7, by simulating from $x_0$
+with the gains of the undamped step, if that raises the objective by less than the tolerance; the
+phases stay. If it does not, the inner solve counts as not converged. `Result.kinks` counts the
+inner solves that ended this way. A result with `kinks > 0` and status "converged" meets all
+constraints and is a point the solver cannot improve, which is weaker than a zero gradient.
+
+When the whole solve ends, the gaps are closed in the same way once more, however small, if the
+constraints still hold. A walk is unstable, so its simulation multiplies even gaps below `gap_tol`:
+one walk with all gaps below $10^{-8}$ ended 0.7 m from the plan when its controls were replayed.
+
 ## 7. Merging the phases (`solver.py`, `_merge`)
 
 With contacts, the kinks of the dynamics (touching, sticking, slipping) can make multiple
@@ -280,7 +348,7 @@ shooting zigzag forever with small gaps. When the inner loop stalls:
 
 Merging is on by default only for float64 backends (`Options.merge = None`), because it
 gives up batching over phases, which a GPU backend needs, and in float32 small steps are
-often just rounding.
+often just rounding. It is also off with `damping`, which deals with the same stalls.
 
 ## 8. Tolerances and float32
 
@@ -335,6 +403,127 @@ apart (`examples/limbs.py`). These are applications of the solver, not part of i
 | `tau0`, `tau_scale`, `tau_min` | 0.1, 0.2, 5e-7 | barrier schedule |
 | `armijo`, `gap_factor` | 1e-4, 10 | line search |
 | `max_small` | 8 | small steps in a row before merging |
-| `merge` | None | merge stalled phases; None means float64 backends only |
+| `merge` | None | merge stalled phases; None means float64 backends only, without `damping` |
+| `damping` | False | adapt $\mu$ to the last step and accept a minimum on a kink (section 6.7) |
 | `stall`, `stall_tol` | 5, 1e-3 | infeasibility detection |
 | `restarts`, `restart_scale`, `seed` | 12, (0.1, 2), 0 | new tries from changed guesses |
+
+## 11. Random search (`search.py`)
+
+The solver follows gradients, so it does not find a motion in which a contact first has to be
+given up: a foot that has to lift to step, or a finger that has to let go to grip again. Two
+examples get such motions from a random search and leave the rest to the solver. The search is
+not part of the solver and uses no derivatives. `search.py` holds what both searches share.
+
+### One search
+
+The robot is driven by joint position targets $u_t$ (its position controllers), so that a random
+change of $u$ still gives a sensible motion. A plan is the targets of the next $T$ steps. From
+the current state $x$, one search
+
+1. makes $n$ candidates $u^i_t = \bar u_t + \sum_k S_{tk}\,\delta^i_k$ from the last plan
+   $\bar u$ (`changes`, `shape`). The $K$ knots $\delta^i_k \sim s_i\,\sigma\,\mathcal N(0, I)$
+   are joined by straight lines, $S_{tk} = \max(0,\ 1 - |t (K - 1) / T - k|)$. Each candidate has
+   its own size $s_i$, one of three, and changes 30 %, 60 % or all of the joints (of the legs,
+   for the walk). The first candidate is $\bar u$ itself and the second is the rest pose, so
+   the search can always keep its plan or stand still;
+2. simulates all candidates for $T$ steps on the CPU threads (`Simulator`, which is MuJoCo's
+   `rollout`) and gives each the average of a cost over its states, with the last state weighted
+   more. A candidate that diverges costs infinity;
+3. optionally searches again around the best (`average`, `small_changes`): the new centre is the
+   average of the `elite` best, with the weights
+   $w_i \propto \exp(-3\,(c_i - c_{\min}) / (c_{\text{elite}} - c_{\min}))$, and $n/2$ candidates
+   with sizes of 5, 15 or 30 % of $\sigma$ are simulated around it. The centre and the best so
+   far are among them;
+4. returns the best candidate. The robot follows its first few steps, the plan is shifted by
+   them, and the search runs again.
+
+This is predictive sampling with a round or two of a cross-entropy-like update. Every random
+number comes from one generator, so a seed gives the same motion again.
+
+| | Walk (`examples/quadruped_walk.py`) | Cube (`examples/inhand.py`) |
+| --- | --- | --- |
+| candidates $n$ | 1,024 | 512 |
+| horizon $T$, knots $K$ | 0.4 s, 4 | 0.5 s, 5 |
+| a new search every | 40 ms | 50 ms |
+| $\sigma$ | 0.35 rad | 0.6 rad, less for joints with a range below 1 rad |
+| sizes $s_i$ | 0.15, 0.5, 1 | 0.1, 0.4, 1 |
+| searches around the best | 2, of the 10 best | none (`Settings.rounds`) |
+| weight of the last state | 5 | 8 |
+
+### Walk: steps among the candidates
+
+Random joint motions alone rarely lift a foot and put it down further ahead. So half of the
+candidates of the walk are random steps instead (`random_steps`):
+
+- which legs step is random; in half of these candidates it is only the foot that is furthest
+  behind its place under the trunk;
+- a step starts between 0.1 s ago and 0.28 s from now, lasts 0.15 to 0.35 s and lifts the foot by
+  3 to 12 cm. In 80 % of them it aims at where the foot belongs 0.4 s from now, plus noise;
+- in 60 % of them the trunk drifts at a random velocity, and in 60 % forwards at the walking
+  speed;
+- a leg in the air hands its share of the weight to the others, through the joint targets;
+- the foot motions become joint targets with the inverse of the leg Jacobians at the standing
+  pose.
+
+The cost asks for the walking speed of 0.25 m/s until the goal, a level trunk at standing
+height, feet near their places under the moving trunk, no foot higher than 10 cm, and no foot
+speed along the floor: $6 \sum_{\text{feet}} |v_{xy}|\, e^{-h / 2\,\text{cm}}$ with the foot height
+$h$. The search simulates with stiff friction (`impratio` 100) and a torque limit on the
+position controllers.
+
+The walk that the search finds slides and jerks. It only supplies the contact schedule
+(`footholds`): a foot is in a step while it is more than 1 cm above the floor; stances
+shorter than 60 ms and steps shorter than 80 ms are dropped, and of a step longer than 0.45 s
+only the 0.45 s in which the foot travels most are kept. A foot that was dragged further than
+15 cm during a stance gets extra steps of 0.35 s, when the fewest other feet are in the air. Each
+foothold is the average place of the foot during its stance. Inverse kinematics turns these
+into the reference states of the problem (`sketch`), and the solver then finds the torques
+and forces (`refine`), in two solves.
+
+MuJoCo's step is smooth in pieces. Its borders are where a contact force switches on, at zero
+distance and at once (a jump, 152 N in one walk), and where one of the four edge forces of the
+friction pyramid drops to zero (a kink). The best motion within a piece often lies on its border,
+so a solver that follows derivatives is drawn there and gets stuck.
+
+1. The free solve starts from the sketch with 2 steps per phase, `damping` and 2 outer iterations.
+   Contacts may change. It ends where it gets stuck, after seconds, often with gaps left. It uses
+   softer friction (`impratio` 45), because it gets stuck early with stiff friction.
+2. The second solve uses `impratio` 100 and keeps the contact pattern of that motion
+   (`ContactPattern` in `examples/systems.py`): for each foot and time step the distance to the
+   floor keeps its sign, with 0.1 mm to spare. This is a path constraint, and the motion may break
+   it at first: the free solve often ends with a foot within nanometres of the switch, and the
+   penalty then moves it away. `Problem.inside` also refuses every step in which a foot crosses the
+   floor, so the jumps are never reached. It is looser than the constraint by those 0.1 mm;
+   otherwise a foot at its limit blocks all steps before the multiplier can push it back. The kinks
+   of the friction remain, and `damping` accepts them.
+
+The second solve has one step per phase. Then no step is simulated from the end of another one
+at the start, so all states stay where they are and in the pattern, although the friction has
+changed; the difference shows up as gaps, which the solver closes. With 8 steps per phase, the
+simulated feet left the pattern, and the solver could not take a single step.
+
+**Switching contacts.** The pattern may not fit the goal: a foot then sits at its limit, usually in
+the first or last step of a stance, with a large multiplier. If the second solve fails, all such
+contacts are switched, which moves a touchdown or lift-off by a step. The leg joints
+move the foot just across the surface (`ContactPattern.switched`), and the solve is repeated from
+there, up to 3 times. If it still fails, the same is done with `impratio` 45, and its walk is the
+start for another try with 100; if that fails too, the walk with 45 is the result.
+
+The pattern cannot be kept from the sketch on: that is a drawn motion, and making it consistent
+needs many contacts to change.
+
+The feet creep under load at a speed that `impratio` sets: MuJoCo's friction is soft. `--slip` adds
+a last solve from the converged walk with `NoSlip` (same file). It limits the
+horizontal speed of the feet that stand, $(|v_{xy}| / v_{\max})^2 \le 1$, except within 3 steps of a
+touchdown or lift-off, with an exact Jacobian from `mj_jacDot`.
+
+### Cube: comparing the finalists
+
+The cost of the cube search is the rotation and distance of the cube from a target that is at
+most 30 degrees ahead of its orientation now, plus small costs on the joints, their speed and the spin
+of the cube. A grasp that works in one simulation often slips in another, so the 12 best
+candidates are simulated again with a time step of 2 ms instead of 10 ms and with 0.8, 1 and 1.25 times
+the friction, and the one with the best average cost is carried out (`compare`). Within 10 degrees
+and 15 mm of the target the solver takes over; its plans then compete with a searched motion in
+the same comparison.
