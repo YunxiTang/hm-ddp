@@ -3,6 +3,19 @@
 Status: 26 December 2026. The current limitations are listed in
 [hm_ddp/README.md](hm_ddp/README.md#limitations).
 
+## Next
+
+1. After restarting the Linux PC, check that `nvidia-smi` works again. Its driver was updated while
+   the PC was running, so CUDA has been unavailable since.
+2. Run the Warp tests on the current solver: `env -u PYTHONPATH uv run --extra warp pytest
+   tests/test_warp.py` in `hm_ddp/`. They last passed on CUDA on 25 December, before the solver changes
+   of section 1.
+3. Then choose from the open items below. The first ones to try: the 20 tries of the cube (section 2),
+   and why some G1 clips fall after a push (section 6).
+
+All other tests have run on the solver of commit `6774a70`. Only the three known failures of section 3
+remain.
+
 ## Done
 
 - [x] Restarts when a solve gets stuck at an infeasible point
@@ -10,6 +23,8 @@ Status: 26 December 2026. The current limitations are listed in
 - [x] Less foot creep in the trot (`--impratio 30 100`)
 - [x] ANYmal walks without a foot schedule (`examples/quadruped_walk.py`, experimental)
 - [x] Merging phases no longer accepts a motion in which the robot fell
+- [x] A valid walk without a foot schedule for 9 of 10 new seeds (section 1)
+- [x] Five more G1 clips, 13 in all (section 6)
 
 ## 1. Reliable walking without a foot schedule
 
@@ -92,7 +107,7 @@ Times in ms, GPU against all CPU threads:
 - Copying the states of one step takes 0.1 to 0.8, far less than the step except for `planar_quadrotor`.
 - The backward pass of 100 steps takes 2.2 for `quadruped` and 6.3 for `hand`, less than linearizing.
 
-On this PC, 3 CPU tests fail that pass on the Mac (`test_dance[charleston]`,
+On this PC, 3 CPU tests fail that pass on the Mac (`test_steps[charleston]`,
 `test_system_converges_and_replays[quadruped_trot]`, `test_walks_with_noise_on_a_different_robot`),
 each by a small margin. The cause has not been found; rounding that differs between the two
 processors is the likely one.
@@ -133,6 +148,18 @@ makes a ball push a box that it does not touch at the start, which the exact Jac
 
 `refine` no longer uses them: the stages above got stuck on contact switches, which section 1 now
 deals with directly.
+
+## 6. More G1 motions
+
+- [x] Add `signals`, `balance`, `boxing`, `walk` and `sweep` from the CMU database. All five plans are
+      within the limits, and G1 completes all five without a push.
+- [ ] Find out why pushes make G1 fall in 6 of 15 runs with these clips (`boxing` in 2 of 3). On the
+      Linux PC an MPC plan takes about 30 ms and the next is due after 20 ms. Simulate without that
+      delay to see whether it is the cause.
+- [ ] Keep the contact pattern for G1's feet, as section 1 does for ANYmal's. A soccer kick
+      (`10_01`), a march (`20_07`) and sword play (`02_08`) were left out, because differences in the
+      last digit decide whether G1 falls. Each foot has four contact balls that switch on and off.
+      Playing the clips slower, damping, and the two solves of the walk did not help.
 
 ## Not planned
 
