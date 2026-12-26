@@ -18,6 +18,20 @@ sh tools/blender/render_figures.sh /tmp/figs 32 ur5e  # quick preview of one sys
 | Build the scene and render a transparent PNG | `render_scene.py` | `blender -b -P` |
 | Flatten onto white and crop | `finish.py` | `uv run python` |
 
+The Sharpa hand with the hammer and the cup (`export_objects.py`, one scene per panel, all four
+panels of an object with the same crop) is rendered from saved runs:
+
+```sh
+uv run python tools/paper/objects_data.py /tmp/data            # about 10 minutes
+sh tools/blender/render_objects.sh /tmp/data /tmp/figs 256     # hand_hammer_<i>.png, hand_cup_<i>.png
+```
+
+For the teaser, `export_objects.py DATADIR DIR/scenes teaser` exports two poses of each object without
+targets; render `DIR/scenes/teaser_<object>_<0,1>.json` to `DIR/teaser_<object>_<0,1>_rgba.png` with
+`render_scene.py`, and `teaser_objects.py DIR` joins them into `gallery_sharpa_<object>.png`.
+
+`tools/paper/plot_objects.py` writes MuJoCo pictures with the same names, so copy these after it.
+
 Notes:
 
 - Colours are MuJoCo's material colours; textured materials (ANYmal) use the mean

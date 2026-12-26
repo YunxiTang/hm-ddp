@@ -1,0 +1,71 @@
+<mujoco model="h2r_human_demo">
+  <compiler angle="radian" meshdir="." inertiafromgeom="false"/>
+
+  <option timestep="0.00333333" impratio="10" integrator="implicitfast" cone="elliptic" iterations="20"/>
+
+  <default>
+    <geom condim="4" density="0"/>
+  </default>
+
+  <asset>
+    <mesh name="tool_visual" content_type="model/obj" file="meshes/tool_visual.obj"/>
+    <mesh name="tool_collision_0" content_type="model/obj" file="meshes/tool_collision_000.obj"/>
+    <mesh name="tool_collision_1" content_type="model/obj" file="meshes/tool_collision_001.obj"/>
+    <mesh name="tool_collision_2" content_type="model/obj" file="meshes/tool_collision_002.obj"/>
+    <mesh name="tool_collision_3" content_type="model/obj" file="meshes/tool_collision_003.obj"/>
+    <mesh name="tool_collision_4" content_type="model/obj" file="meshes/tool_collision_004.obj"/>
+    <mesh name="tool_collision_5" content_type="model/obj" file="meshes/tool_collision_005.obj"/>
+    <mesh name="tool_collision_6" content_type="model/obj" file="meshes/tool_collision_006.obj"/>
+    <mesh name="tool_collision_7" content_type="model/obj" file="meshes/tool_collision_007.obj"/>
+    <mesh name="tool_collision_8" content_type="model/obj" file="meshes/tool_collision_008.obj"/>
+    <mesh name="tool_collision_9" content_type="model/obj" file="meshes/tool_collision_009.obj"/>
+    <mesh name="tool_collision_10" content_type="model/obj" file="meshes/tool_collision_010.obj"/>
+    <mesh name="tool_collision_11" content_type="model/obj" file="meshes/tool_collision_011.obj"/>
+    <mesh name="tool_collision_12" content_type="model/obj" file="meshes/tool_collision_012.obj"/>
+    <mesh name="tool_collision_13" content_type="model/obj" file="meshes/tool_collision_013.obj"/>
+    <mesh name="tool_collision_14" content_type="model/obj" file="meshes/tool_collision_014.obj"/>
+    <mesh name="tool_collision_15" content_type="model/obj" file="meshes/tool_collision_015.obj"/>
+    <mesh name="tool_collision_16" content_type="model/obj" file="meshes/tool_collision_016.obj"/>
+    <mesh name="tool_collision_17" content_type="model/obj" file="meshes/tool_collision_017.obj"/>
+    <mesh name="tool_collision_18" content_type="model/obj" file="meshes/tool_collision_018.obj"/>
+    <mesh name="tool_collision_19" content_type="model/obj" file="meshes/tool_collision_019.obj"/>
+    <mesh name="tool_collision_20" content_type="model/obj" file="meshes/tool_collision_020.obj"/>
+    <mesh name="tool_collision_21" content_type="model/obj" file="meshes/tool_collision_021.obj"/>
+    <mesh name="tool_collision_22" content_type="model/obj" file="meshes/tool_collision_022.obj"/>
+    <mesh name="tool_collision_23" content_type="model/obj" file="meshes/tool_collision_023.obj"/>
+  </asset>
+
+  <worldbody>
+    <geom name="table" size="0.295303 0.254045 0.01" pos="0.0736491 -0.0464255 0.74" type="box" group="3" rgba="0.55 0.48 0.4 1"/>
+    <geom name="floor" size="0 0 1" type="plane" group="3" rgba="0.62 0.62 0.6 1"/>
+    <body name="object_tool" pos="0.167157 -0.0942359 0.786675" quat="0.31469 0.00329216 -0.016352 0.949048">
+      <inertial pos="-0.00426859 0.000113679 -0.00296377" quat="0.995237 -0.000670048 -0.0479196 0.0848916" mass="0.15" diaginertia="0.000136139 0.000142308 0.000174338"/>
+      <joint name="object_tool_free" type="free"/>
+      <geom name="tool_visual" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" rgba="0.8 0.45 0.18 1" mesh="tool_visual"/>
+      <geom name="tool_collision_0" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_0"/>
+      <geom name="tool_collision_1" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_1"/>
+      <geom name="tool_collision_2" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_2"/>
+      <geom name="tool_collision_3" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_3"/>
+      <geom name="tool_collision_4" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_4"/>
+      <geom name="tool_collision_5" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_5"/>
+      <geom name="tool_collision_6" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_6"/>
+      <geom name="tool_collision_7" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_7"/>
+      <geom name="tool_collision_8" pos="1.05818e-16 1.17961e-16 2.39392e-16" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_8"/>
+      <geom name="tool_collision_9" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_9"/>
+      <geom name="tool_collision_10" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_10"/>
+      <geom name="tool_collision_11" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_11"/>
+      <geom name="tool_collision_12" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_12"/>
+      <geom name="tool_collision_13" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_13"/>
+      <geom name="tool_collision_14" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_14"/>
+      <geom name="tool_collision_15" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_15"/>
+      <geom name="tool_collision_16" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_16"/>
+      <geom name="tool_collision_17" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_17"/>
+      <geom name="tool_collision_18" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_18"/>
+      <geom name="tool_collision_19" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_19"/>
+      <geom name="tool_collision_20" quat="1 0 0 0" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_20"/>
+      <geom name="tool_collision_21" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_21"/>
+      <geom name="tool_collision_22" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_22"/>
+      <geom name="tool_collision_23" type="mesh" group="3" rgba="0.8 0.45 0.18 1" mesh="tool_collision_23"/>
+    </body>
+  </worldbody>
+</mujoco>

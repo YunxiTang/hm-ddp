@@ -85,8 +85,10 @@ Goal: at least 7 of 10 new seeds give a valid walk, with at most 50 cm of slidin
 ## 2. Magic cube in the Sharpa hand
 
 - [x] Move the shared parts of both random searches into `hm_ddp/search.py`
-- [ ] Average the best samples, as the walking search does: `Settings.rounds` does it and is off.
-      Measure the 20 tries on the Linux PC without and with it.
+- [x] Average the best samples, as the walking search does (`Settings.rounds`). No clear gain on the Linux
+      PC: 11 of 20 tries without it, 13 with one round and 13 with two. Of the same tries, one round
+      gains 4 and loses 2, two rounds gain 5 and lose 3. It stays off. `back` works in 1 of 12.
+- [ ] Find another way to 16 of 20. `back` needs it most.
 
 Goal: 16 of 20 tries (now 11), and 5 of 9 with 30 % less friction (now 1).
 
@@ -153,6 +155,10 @@ deals with directly.
 
 - [x] Add `signals`, `balance`, `boxing`, `walk` and `sweep` from the CMU database. All five plans are
       within the limits, and G1 completes all five without a push.
+- [x] Add `chicken` and `chop`, 15 clips in all. With a fixed MPC delay of 30 ms, G1 falls in 1 of 6 runs
+      with a push. With plans of 60 to 150 ms on a busy PC, `chicken` falls even without one.
+- [ ] Make `balance` independent of rounding: `test_steps[balance]` passes on the Linux PC by default and
+      fails with `OMP_NUM_THREADS=1`, already in commit `25de8a3`.
 - [ ] Find out why pushes make G1 fall in 6 of 15 runs with these clips (`boxing` in 2 of 3). On the
       Linux PC an MPC plan takes about 30 ms and the next is due after 20 ms. Simulate without that
       delay to see whether it is the cause.

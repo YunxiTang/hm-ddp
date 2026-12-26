@@ -94,6 +94,10 @@ The planar quadrotor is a separate example: `uv run python -m hm_ddp.examples.pl
     <td align="center"><img src="docs/gifs/mobile_manipulator.gif" width="260" alt="TidyBot carries a cup to a table"><br><sub>TidyBot carries a cup to a table</sub></td>
     <td align="center"><img src="docs/gifs/sharpa_cube.gif" width="260" alt="Sharpa hand turns a magic cube"><br><sub>Sharpa hand turns a magic cube</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/sharpa_hammer.gif" width="260" alt="Sharpa hand moves its grip along a hammer"><br><sub>Sharpa hand moves its grip along a hammer</sub></td>
+    <td align="center"><img src="docs/gifs/sharpa_pour.gif" width="260" alt="Sharpa hand repeats a human who pours from a cup"><br><sub>Sharpa hand repeats a human who pours from a cup</sub></td>
+  </tr>
 </table>
 
 | System | States, inputs, steps | Task | Cost | Iterations |
@@ -173,6 +177,102 @@ From the same 9 states near the target:
 - The pose of the cube is known exactly. A real hand would have to measure it.
 - Following a found motion with `MPC` does not work: small differences in the timing of a contact
   grow until the cube slips.
+
+</details>
+
+### Moving the grip along a hammer
+
+```sh
+uv run python -m hm_ddp.examples.hammer --video videos/sharpa_hammer.mp4
+```
+
+The same hand holds a 34 cm, 0.4 kg claw hammer in a fist around the end of its handle, and passes
+the handle 6 cm through the fist, so that it holds the hammer nearer to the head. The hand as a
+whole stays where it is. Only the target pose of the hammer is given, shown in green. The code is
+in `examples/hammer.py`.
+
+The hammer is object 139 of the TACO dataset (`examples/assets/taco`, CC BY 4.0), the tool of the
+task "hit a helmet with a hammer" of [DexRetargetBench](https://dexretargetbench.github.io/), with
+the nominal mass and inertia of that benchmark. It collides as the convex hulls of six pieces along
+its length.
+
+Search and placement are those of the cube, with two changes. The pose of the hammer weighs 10 times
+as much in the search. And the search goes on until 6 mm from the target instead of 15 mm, because
+the placement keeps the grip and so cannot move the handle far through the fist. At the start, the
+fingers close around the hammer while it is held in place: on the open palm, the head tips it over
+before they have closed.
+
+<details>
+<summary><b>How reliable it is, and what it leaves out</b></summary>
+
+- 5 of 8 seeds end at the target (5 degrees, 10 mm), 3.7 to 11.8 s after the start and 1.7 to 6.1 mm
+  from it. With the other three, the hammer stays in the hand but 6 to 9 mm from the target until
+  the 12 s are over. The program then starts again with another seed.
+- With the placement taking over at 10 mm instead, 2 of the first 4 seeds end at the target, as
+  with 6 mm, but one of them only 9.8 mm from it.
+- Only 6 cm was tried, and 3 cm in the test. The simulated hand always had the friction and the mass
+  of the planning model. The grasp alone holds a hammer that is 30 % heavier, and one with 20 % less
+  friction.
+- It is not real time: 1 to 3 minutes of planning on 32 threads for 4 to 12 s of motion.
+- The pose of the hammer is known exactly, and its mass and inertia are nominal values, not
+  measurements.
+
+</details>
+
+### Repeating a human hand
+
+```sh
+uv run python -m hm_ddp.examples.retarget_hand --video videos/sharpa_pour.mp4
+```
+
+The hand repeats a recording of a human who lifts a cup by 6 cm, tilts it to pour and sets it down
+again, 6.6 s in all. The recording is the example demo of
+[DexRetargetBench](https://dexretargetbench.github.io/), from the TACO dataset
+(`examples/assets/taco`, CC BY 4.0). In the video, the green cup is the recorded one and the yellow
+dots are the human's fingertips. The code is in `examples/retarget_hand.py`.
+
+The recording cannot be copied as it is: fingers pass through the cup. There are three stages:
+
+1. **Fit.** Frame by frame, the fingertips follow the human's as far as they can while no part of the
+   hand enters the cup, the table or the hand itself.
+2. **Guess.** The fit becomes joint targets. The fingers close a little further where they hold the
+   cup, since a hand that only touches it cannot lift it.
+3. **Track.** Every 50 ms, a search simulates 512 random corrections of the next 0.5 s and checks the
+   best with less and more friction. HM-DDP then takes 4 steps from the winner. Its plan is used if
+   it is better over the three frictions together.
+
+HM-DDP improved 71 to 83 % of the plans. The table gives the mean distance and angle of the cup from
+the recorded one, with the same seed:
+
+| Simulated world | Search alone | Search and HM-DDP |
+|---|---|---|
+| as planned | 12.7 mm, 6.3° | 2.3 mm, 1.0° |
+| friction x 0.8 | 12.9 mm, 7.3° | 11.2 mm, 3.9° |
+| friction x 1.25 | 7.1 mm, 5.4° | 4.8 mm, 2.4° |
+
+The video shows the first run with HM-DDP. At its worst moment the cup is 16 mm and 5° from the
+recorded one, and at the end 2 mm and 2°. By the distance that DexRetargetBench uses, that of the
+cup's surface, it is 2.4 mm off on average and 16 mm at most; the benchmark allows 25 and 50 mm.
+This is not a benchmark score, since the left hand and the bowl are left out.
+
+<details>
+<summary><b>How reliable it is, and what it leaves out</b></summary>
+
+- With HM-DDP, only the three runs in the table were made. The search alone was run 12 times, with up
+  to three seeds and also with a cup 20 % lighter and 30 % heavier. In all 15 runs the cup stayed
+  within 31 mm and 26 degrees of the recorded one.
+- It can fail. A prototype of the same method dropped the 30 % heavier cup with seed 2, and lost it
+  with HM-DDP as well. That case was not repeated with this code.
+- These are not benchmark scores. The left hand and the bowl of the recording are left out, and only
+  this one recording was tried. The limits of the benchmark are 50 mm and 30 degrees at every frame,
+  and 25 mm and 15 degrees on average, for the mean distance of the cup's surface. The program prints
+  that distance too, but the table and the 31 mm above are for the position of the cup. In five runs of the
+  prototype, the surface distance was 0.4 to 2.1 mm larger on average.
+- HM-DDP alone did not work. One plan for the whole motion follows the cup, but in most simulated
+  worlds the hand loses the cup when the plan is replayed.
+- It is not real time: 3 minutes to fit, then 3 minutes to track with the search alone and 8 to 11
+  with HM-DDP, on 16 threads of a busy computer.
+- The state of the cup is known exactly, and its mass is a nominal value.
 
 </details>
 
@@ -378,6 +478,8 @@ G1 repeats recorded human motions.
   </tr>
   <tr>
     <td align="center"><img src="docs/gifs/g1_signals.gif" width="260" alt="Basketball signals"><br><sub>Basketball signals</sub></td>
+    <td align="center"><img src="docs/gifs/g1_chicken.gif" width="260" alt="Chicken dance"><br><sub>Chicken dance</sub></td>
+    <td align="center"><img src="docs/gifs/g1_chop.gif" width="260" alt="Chopping wood"><br><sub>Chopping wood, at 80 % speed</sub></td>
   </tr>
 </table>
 
@@ -388,7 +490,7 @@ uv run python -m hm_ddp.examples.retarget reach_down --push 0 20
 uv run python -m hm_ddp.examples.retarget --bvh other.bvh --from 2 --to 5  # and --steps if the feet move
 ```
 
-The 13 clips come from 11 recordings of the CMU motion capture database
+The 15 clips come from 13 recordings of the CMU motion capture database
 (`examples/assets/cmu_mocap`, free to use). The code is in `examples/retarget.py`:
 
 1. **Fit.** Inverse kinematics matches G1 to the person frame by frame: the directions of the
@@ -436,6 +538,18 @@ threads each. There, a plan of the MPC takes about 30 ms instead of 14 ms, longe
 after which the next one is due. The robot then acts on older plans, which probably causes some of
 the 6 falls in 15 pushes.
 
+The last two were performed with a fixed planning delay of 30 ms instead of the measured one, because
+other programs were using the computer:
+
+| Clip | Length | Cost, first to final | Planning | Joint error to the fit (RMS) | with pushes | Stays up |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chicken` | 5.9 s | 0.208 to 0.200 | 146 s | 1.5 deg | 1.7 to 3.1 deg | 3 of 4 |
+| `chop` | 6.1 s | 0.589 to 0.564 | 166 s | 1.7 deg | 1.7 to 2.9 deg | 4 of 4 |
+
+`chicken` falls with 20 N s sideways, also with a delay of 14 ms. The delay matters: in runs with the
+measured one on the busy computer, where a plan took 60 to 150 ms, `chicken` fell all four times, even
+without a push, and `chop` twice.
+
 <details>
 <summary><b>Notes and limits</b></summary>
 
@@ -443,7 +557,7 @@ the 6 falls in 15 pushes.
   the person's left side and orange the right.
 - Standing feet stay flat on the floor, and one foot must always stand: no jumps. In
   `golf`, the person turns the right foot and lifts its heel at the end; G1 keeps it flat. There is
-  no club, and `wash` has no window.
+  no club, `wash` has no window and `chop` has no axe.
 - Even without a push, a foot slides up to 9 cm in `golf`, and `scoop` starts with the
   left wrist pressed up to 5 mm into the hip.
 - G1's ankles roll by only 15 degrees, so steps to the side shrink where they are too wide: in
@@ -454,7 +568,9 @@ the 6 falls in 15 pushes.
 - Three more clips are left out because they work only by luck: a soccer kick (`10_01`), a soldier's march
   (`20_07`) and sword play (`02_08`). Differences in the last digit of the fit decide whether G1 falls
   in the first MPC run or bends an ankle past its limit. Playing them slower did not help.
-- `balance` is played forward and then backward, because the recording ends on one leg.
+- `balance` is played forward and then backward, because the recording ends on one leg. It also depends on
+  rounding: on the Linux PC, G1 falls in the first MPC run when NumPy is limited to one thread
+  (`OMP_NUM_THREADS=1`), and not with the default.
 - The footholds of a clip are fixed: unlike in walking under MPC, G1 takes no extra steps after a push.
 - The fit matches directions, not places, so hands do not reach the same points as the person's:
   in `reach_down`, G1's hand stops 16 cm above the floor.
@@ -592,9 +708,10 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
 | `riccati.py` | Backward pass and linear rollout, compiled with Numba |
 | `solver.py` | `HMDDP`, `Options`, `Result`, and restarts after getting stuck |
 | `mpc.py` | `MPC` |
-| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, a mobile manipulator, turning a cube in a hand, sensor noise and model errors, video output |
+| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, repeating a human hand, sensor noise and model errors, video output |
 | `tools/blender/` | Blender (Cycles) snapshot renders of the examples ([README](tools/blender/README.md)) |
 | `tools/benchmark_gpu.py` | Times the parts of the solver on a GPU |
+| `tools/paper/` | Data and plots for the paper: each `*_data.py` runs examples and saves them, the matching `plot_*.py` draws the figures |
 | `docs/algorithm.md` | Description of the algorithm |
 
 ## Limitations

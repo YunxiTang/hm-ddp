@@ -31,9 +31,11 @@ CLIPS = {"squat": ("13_29", 31.4, 34.8, 0), "reach_down": ("13_29", 15.2, 18.1, 
          "scoop": ("02_06", 8.4, 11.2, 20), "wash": ("14_10", 17.0, 21.0, 9),
          "lambada": ("55_02", 9.85, 17.0), "charleston": ("93_03", 0.1, 3.65),
          "signals": ("29_02", 0.8, 5.8), "balance": ("49_19", 0.9, 5.0),
-         "boxing": ("13_18", 1.3, 4.8), "walk": ("41_02", 0.3, 5.5), "sweep": ("13_23", 9.0, 14.0)}
+         "boxing": ("13_18", 1.3, 4.8), "walk": ("41_02", 0.3, 5.5), "sweep": ("13_23", 9.0, 14.0),
+         "chicken": ("18_15", 0.8, 6.2, 0), "chop": ("79_01", 0.2, 4.7, 0)}
 # The clips in which the feet leave their places, and their speeds
 STEPS = {"lambada": 1.0, "charleston": 0.8, "balance": 0.6, "boxing": 0.8, "walk": 0.8, "sweep": 1.0}
+SLOWER = {"chop": 0.8}  # the speeds of clips in which the feet stay in place, if not 1
 THERE_AND_BACK = {"balance"}  # then played backward, since the recording ends on one leg
 GRIP = 0.8  # share of the friction that the plans rely on
 CMU_SCALE = 0.0254 / 0.45  # the length unit of the CMU recordings in metres
@@ -108,7 +110,7 @@ class Bvh:
 def recording(clip, dt, speed=None):
     """``Bvh.clip`` for a name in ``CLIPS`` or (file, start, end), turned to face along x."""
     named = isinstance(clip, str)
-    speed = speed or (STEPS.get(clip, 1.0) if named else 1.0)
+    speed = speed or ({**STEPS, **SLOWER}.get(clip, 1.0) if named else 1.0)
     file, start, end, *facing = CLIPS[clip] if named else clip
     pos, rot = Bvh(DATA / f"{file}.bvh" if named else file).clip(start, end, dt, speed)
     if named and clip in THERE_AND_BACK:

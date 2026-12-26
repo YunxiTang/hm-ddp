@@ -42,18 +42,38 @@ HANDOVER = 10.0, 0.015  # degrees and meters from the target at which the placem
 REACHED = 5.0, 0.01  # and what counts as the target pose at the end
 
 
+def palm_up(timestep):
+    """The hand alone, palm up and fingers along x, pointing up by TILT.
+
+    Returns its spec, the rotation by TILT and the orientation of the hand.
+    """
+    spec = mujoco.MjSpec.from_file(str(HAND))
+    spec.option.timestep = timestep
+    lean = Rotation.from_euler("y", -TILT, degrees=True)
+    turn = lean * Rotation.from_matrix([[0, 0, 1], [0, -1, 0], [1, 0, 0]])
+    base = spec.body("right_hand_C_MC")
+    base.pos, base.quat = [-0.1, 0, 0], turn.as_quat(scalar_first=True)
+    return spec, lean, turn
+
+
+def finish(spec, friction):
+    """The model of ``spec`` with the friction of all contacts scaled, a light and a sky."""
+    for g in spec.geoms:
+        g.friction[0] *= friction
+    spec.worldbody.add_light(pos=[0, -0.5, 1], dir=[0, 0.4, -1], diffuse=[0.6] * 3)
+    spec.add_texture(type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, width=64, height=384,
+                     builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT, rgb1=[.95, .97, 1], rgb2=[.6, .72, .85])
+    return spec.compile()
+
+
 def hand(timestep=DT, friction=1.0, mass=1.0, stickers=False):
     """The hand with its palm up, holding a cube. The controls are joint targets.
 
     The position controllers, their force limits and the joint friction are Menagerie's.
     ``friction`` and ``mass`` scale the friction of all contacts and the mass of the cube.
     """
-    spec = mujoco.MjSpec.from_file(str(HAND))
-    spec.option.timestep = timestep
-    lean = Rotation.from_euler("y", -TILT, degrees=True)
-    turn = lean * Rotation.from_matrix([[0, 0, 1], [0, -1, 0], [1, 0, 0]])  # palm up, fingers along x
+    spec, lean, turn = palm_up(timestep)
     base = spec.body("right_hand_C_MC")
-    base.pos, base.quat = [-0.1, 0, 0], turn.as_quat(scalar_first=True)
     cube = spec.worldbody.add_body(name="cube", pos=base.pos + turn.apply([0.05, 0, 0.1]),
                                    quat=lean.as_quat(scalar_first=True))
     cube.add_freejoint(name="cube")
@@ -66,12 +86,7 @@ def hand(timestep=DT, friction=1.0, mass=1.0, stickers=False):
                 size = np.array([0.0004, 0.143 * CUBE, 0.143 * CUBE])
                 cube.add_geom(type=box, pos=np.roll(offset, face // 2), size=np.roll(size, face // 2),
                               mass=0, contype=0, conaffinity=0, rgba=[*color, 1])
-    for g in spec.geoms:
-        g.friction[0] *= friction
-    spec.worldbody.add_light(pos=[0, -0.5, 1], dir=[0, 0.4, -1], diffuse=[0.6] * 3)
-    spec.add_texture(type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, width=64, height=384,
-                     builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT, rgb1=[.95, .97, 1], rgb2=[.6, .72, .85])
-    return spec.compile()
+    return finish(spec, friction)
 
 
 def grasp(model):
@@ -85,7 +100,7 @@ def grasp(model):
 
 @dataclass
 class Goal:
-    """The target pose of the cube."""
+    """The target pose of the object."""
 
     pos: np.ndarray
     rot: Rotation
@@ -107,6 +122,12 @@ class Goal:
         size = np.linalg.norm(turn)
         return (Rotation.from_rotvec(turn * min(1, np.deg2rad(degrees) / max(size, 1e-9))) * now)
 
+    def ahead(self, x, meters):
+        """The position at most ``meters`` from that of ``x`` on the way to the target."""
+        step = self.pos - x[22:25]
+        size = np.linalg.norm(step)
+        return self.pos if size <= meters else x[22:25] + step * meters / size
+
 
 @dataclass
 class Settings:
@@ -119,19 +140,26 @@ class Settings:
     knots: int = 5  # of the piecewise linear change of a motion
     spread: float = 0.6  # of the changes, rad
     every: int = 5  # steps between two searches
-    lead: float = 30.0  # degrees, how far the search tries to turn the cube within a motion
+    lead: float = 30.0  # degrees, how far the search tries to turn the object within a motion
+    reach: float = np.inf  # meters, how far it tries to move it
+    handover: tuple = HANDOVER  # degrees and meters from the target at which the placement takes over
     weights: tuple = (10.0, 2000.0, 0.05, 5e-4, 0.01)  # rotation, position, joints, joint speed, spin
 
 
 class Hand:
-    """Plans for the hand: search, HM-DDP and the comparison of candidates."""
+    """Plans for the hand: search, HM-DDP and the comparison of candidates.
 
-    def __init__(self, goal, settings=None, seed=0, threads=None):
+    ``build(timestep, friction)`` makes the model of the hand with its object, a free body after
+    the joints of the hand. ``rest`` are the joint targets of the grasp.
+    """
+
+    def __init__(self, goal, settings=None, seed=0, threads=None, build=None, rest=GRASP):
         self.goal, self.s, self.rng = goal, settings or Settings(), np.random.default_rng(seed)
-        self.model = hand()
-        self.fine = [hand(DT / FINE, f) for f in self.s.frictions]
+        build = build or hand
+        self.model = build(DT, 1.0)
+        self.fine = [build(DT / FINE, f) for f in self.s.frictions]
         self.low, self.high = self.model.actuator_ctrlrange.T
-        self.rest = np.clip(GRASP, self.low, self.high)
+        self.rest = np.clip(rest, self.low, self.high)
         threads = threads or os.cpu_count() or 1
         self.dyn = MujocoCPU(self.model, nthread=threads, eps=1e-5)
         self.pool = search.Simulator(self.model, threads)
@@ -141,11 +169,11 @@ class Hand:
         return self.pool(models, x, us, substeps)[0]
 
     def cost(self, xs, us, target):
-        """Average cost of motions (n, steps, ...), with the last step weighted more."""
+        """Average cost of motions (n, steps, ...) for the pose ``target``, with the last step weighted more."""
         rot, pos, joints, speed, spin = self.s.weights
-        quat = target.as_quat(scalar_first=True)
+        quat = target.rot.as_quat(scalar_first=True)
         angle = 2 * np.arccos(np.clip(np.abs(xs[..., 25:29] @ quat), 0, 1))
-        c = rot * angle**2 + pos * ((xs[..., 22:25] - self.goal.pos) ** 2).sum(-1)
+        c = rot * angle**2 + pos * ((xs[..., 22:25] - target.pos) ** 2).sum(-1)
         c = c + joints * ((xs[..., :JOINTS] - self.rest) ** 2).sum(-1) + spin * (xs[..., -3:] ** 2).sum(-1)
         c = c + speed * (xs[..., 29:51] ** 2).sum(-1) + 0.05 * ((us - self.rest) ** 2).sum(-1)
         c[..., -1] *= 8
@@ -161,7 +189,7 @@ class Hand:
     def search(self, x, us):
         """The best of many random changes of the motion ``us``, and the grasp itself."""
         s, n = self.s, self.s.samples
-        target = self.goal.towards(x, s.lead)
+        target = Goal(self.goal.ahead(x, s.reach), self.goal.towards(x, s.lead))
         reach, shape = np.minimum(self.high - self.low, 1), search.shape(s.horizon, s.knots)
         knots = search.changes(self.rng, n, s.knots, JOINTS, [0.1, 0.4, 1.0], s.spread, reach)
         motions = np.clip(us + shape @ knots, self.low, self.high)
@@ -181,7 +209,7 @@ class Hand:
         return motions[best[self.compare(x, motions[best], cost)]]
 
     def place(self, x, us, steps=30):
-        """The best of three HM-DDP plans that move the held cube to the target, the last motion,
+        """The best of three HM-DDP plans that move the held object to the target, the last motion,
         a search and keeping still. Also returns whether it is one of HM-DDP's."""
         now = us[0]
         goal = np.r_[x[:JOINTS], self.goal.pos, self.goal.rot.as_quat(scalar_first=True), np.zeros(28)]
@@ -227,7 +255,7 @@ class Run:
 
     @property
     def success(self):
-        """The cube is at the target after the whole placement."""
+        """The object is at the target after the whole placement."""
         return self.start is not None and bool(self.goal.within(self.xs[-1], REACHED)[0])
 
 
@@ -237,16 +265,23 @@ def turn(target, seed=0, robot=None, settings=None, seconds=3.0, placement=2.0, 
     ``robot`` is the simulated hand, by default the same model at the fine step.
     """
     robot = robot or hand(DT / FINE)
-    d, x = mujoco.MjData(robot), grasp(robot)
-    d.qpos[:], d.qvel[:] = x[: robot.nq], x[robot.nq :]
+    x = grasp(robot)
     now = Rotation.from_quat(x[25:29], scalar_first=True)
     goal = Goal(x[22:25].copy(), Rotation.from_rotvec(target, degrees=True) * now)
-    planner = Hand(goal, settings, seed, threads)
-    s = planner.s
+    return move(Hand(goal, settings, seed, threads), robot, x, seconds, placement)
+
+
+def move(planner, robot, x, seconds=3.0, placement=2.0):
+    """Search for at most ``seconds`` s until the object is near the goal of ``planner``, then place it.
+
+    ``robot`` is the simulated hand and ``x`` its state at the start.
+    """
+    d, goal, s = mujoco.MjData(robot), planner.goal, planner.s
+    d.qpos[:], d.qvel[:] = x[: robot.nq], x[robot.nq :]
     us = np.tile(planner.rest, (s.horizon, 1))
     xs, sent, start, placed, t0 = [x], [], None, 0, time.perf_counter()
     while len(sent) * DT < seconds if start is None else len(sent) - start < placement / DT:
-        if goal.within(x, HANDOVER)[0]:
+        if goal.within(x, s.handover)[0]:
             start = len(sent) if start is None else start
             us, solver = planner.place(x, us)
             placed, every = placed + solver, 2 * s.every
@@ -266,10 +301,13 @@ def turn(target, seed=0, robot=None, settings=None, seconds=3.0, placement=2.0, 
     return Run(np.array(xs), np.array(sent), goal, start, placed, time.perf_counter() - t0)
 
 
-def solve(target, tries=12, seed=0, **options):
-    """Turn the cube, with a new seed after each failure. Returns the last run and its seed."""
+def solve(target, tries=12, seed=0, attempt=turn, **options):
+    """Turn the cube, with a new seed after each failure. Returns the last run and its seed.
+
+    ``attempt(target, seed, **options)`` may be a function for another object.
+    """
     for seed in range(seed, seed + tries):
-        r = turn(target, seed, **options)
+        r = attempt(target, seed, **options)
         angle, distance = r.errors
         print(f"seed {seed}: {'at the target' if r.success else 'failed'}, off by {angle[-1]:.1f} deg and "
               f"{distance[-1]:.1f} mm after {len(r.us) * DT:.1f} s, planned in {r.seconds:.0f} s")

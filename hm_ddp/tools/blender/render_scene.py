@@ -53,6 +53,13 @@ def material(rgb, alpha, kind, floor=False):
         bsdf.inputs["Emission Color"].default_value = (*GOAL_RGB, 1)
         bsdf.inputs["Emission Strength"].default_value = 0.4
     bsdf.inputs["Alpha"].default_value = alpha
+    if kind == "ghost":  # only front faces, so that the far side of the object does not add a layer
+        nodes, links = m.node_tree.nodes, m.node_tree.links
+        geo, mul = nodes.new("ShaderNodeNewGeometry"), nodes.new("ShaderNodeMath")
+        mul.operation = "MULTIPLY_ADD"  # alpha - alpha * backfacing
+        mul.inputs[1].default_value, mul.inputs[2].default_value = -alpha, alpha
+        links.new(geo.outputs["Backfacing"], mul.inputs[0])
+        links.new(mul.outputs["Value"], bsdf.inputs["Alpha"])
     if alpha < 1:
         try:
             m.surface_render_method = "BLENDED"
@@ -134,6 +141,8 @@ def add_geom(g):
         alpha = g["rgba"][3]
     me_mat = material(rgb, alpha, g["kind"], floor)
     obj.data.materials.append(me_mat)
+    if g["kind"] == "ghost":  # seen by the camera, but no shadow or reflection of it on the rest
+        obj.visible_shadow = obj.visible_diffuse = obj.visible_glossy = False
     if floor:  # white background: the floor only catches shadows
         obj.is_shadow_catcher = True
 
