@@ -90,6 +90,10 @@ Goal: at least 7 of 10 new seeds give a valid walk, with at most 50 cm of slidin
       gains 4 and loses 2, two rounds gain 5 and lose 3. It stays off. `back` works in 1 of 12.
 - [ ] Find another way to 16 of 20. `back` needs it most.
 
+- [x] Five more objects (`hand_tasks.py`), each solved as one motion: search in the planning model, then HM-DDP
+      from the end backwards. The phone and the marker gain little (0.3 and 3 %).
+- [ ] Try the same on the cube and the hammer, which have no solution of the whole motion yet
+
 Goal: 16 of 20 tries (now 11), and 5 of 9 with 30 % less friction (now 1).
 
 ## 3. CUDA check and benchmark

@@ -33,8 +33,8 @@ uv run python -m hm_ddp.examples.both g1_backflip
 ```
 
 The last command saves two results and two videos: `g1_backflip_opt`, the solved trajectory, and
-`g1_backflip_mpc`, MPC following it in simulation. `both --list` shows the other tasks; the three tasks of the
-Sharpa hand only have `_mpc` ([details](hm_ddp/README.md#solution-and-mpc-run-of-each-task)).
+`g1_backflip_mpc`, MPC following it in simulation. `both --list` shows the other tasks; three of the eight
+tasks of the Sharpa hand only have `_mpc` ([details](hm_ddp/README.md#solution-and-mpc-run-of-each-task)).
 
 ## Tasks
 
@@ -76,6 +76,15 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
   <tr>
     <td align="center"><img src="hm_ddp/docs/gifs/sharpa_hammer.gif" width="260" alt="Sharpa hand moves its grip along a hammer"><br><sub>Sharpa hand moves its grip along a hammer</sub></td>
     <td align="center"><img src="hm_ddp/docs/gifs/sharpa_pour.gif" width="260" alt="Sharpa hand repeats a human who pours from a cup"><br><sub>Sharpa hand repeats a human who pours from a cup</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_phone.gif" width="260" alt="Sharpa hand turns a phone over"><br><sub>Sharpa hand turns a phone over</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_balls.gif" width="260" alt="Sharpa hand lets two balls trade places"><br><sub>Sharpa hand lets two balls trade places</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_marker.gif" width="260" alt="Sharpa hand turns a marker"><br><sub>Sharpa hand turns a marker</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_egg.gif" width="260" alt="Sharpa hand turns an egg"><br><sub>Sharpa hand turns an egg</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_ball.gif" width="260" alt="Sharpa hand turns a ball"><br><sub>Sharpa hand turns a ball</sub></td>
   </tr>
 </table>
 

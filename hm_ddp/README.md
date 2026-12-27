@@ -100,6 +100,15 @@ The planar quadrotor is a separate example: `uv run python -m hm_ddp.examples.pl
   <tr>
     <td align="center"><img src="docs/gifs/sharpa_hammer.gif" width="260" alt="Sharpa hand moves its grip along a hammer"><br><sub>Sharpa hand moves its grip along a hammer</sub></td>
     <td align="center"><img src="docs/gifs/sharpa_pour.gif" width="260" alt="Sharpa hand repeats a human who pours from a cup"><br><sub>Sharpa hand repeats a human who pours from a cup</sub></td>
+    <td align="center"><img src="docs/gifs/sharpa_phone.gif" width="260" alt="Sharpa hand turns a phone over"><br><sub>Sharpa hand turns a phone over</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/sharpa_balls.gif" width="260" alt="Sharpa hand lets two balls trade places"><br><sub>Sharpa hand lets two balls trade places</sub></td>
+    <td align="center"><img src="docs/gifs/sharpa_marker.gif" width="260" alt="Sharpa hand turns a marker"><br><sub>Sharpa hand turns a marker</sub></td>
+    <td align="center"><img src="docs/gifs/sharpa_egg.gif" width="260" alt="Sharpa hand turns an egg"><br><sub>Sharpa hand turns an egg</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/sharpa_ball.gif" width="260" alt="Sharpa hand turns a ball"><br><sub>Sharpa hand turns a ball</sub></td>
   </tr>
 </table>
 
@@ -219,6 +228,55 @@ before they have closed.
 - It is not real time: 1 to 3 minutes of planning on 32 threads for 4 to 12 s of motion.
 - The pose of the hammer is known exactly, and its mass and inertia are nominal values, not
   measurements.
+
+</details>
+
+### Five more objects, solved as one motion
+
+```sh
+uv run python -m hm_ddp.examples.both sharpa_phone sharpa_balls sharpa_marker sharpa_egg sharpa_ball
+uv run python -m hm_ddp.examples.hand_tasks egg --video videos/egg.mp4   # one task, only the solution
+```
+
+The same hand turns a phone-sized box over, lets two balls trade places in the palm, and turns a
+marker, an egg and a ball by 90 degrees about the vertical. Only the goal is given, shown in green. For
+the marker and the egg, only the direction of the axis counts. The egg lies tilted in the hand, so its
+axis moves by 75 degrees. The code is in `examples/hand_tasks.py`.
+
+Unlike the tasks above, each of these has a solution of the whole motion:
+
+1. **Search.** As for the cube, but in the planning model itself, so that the motion has no gaps.
+2. **Solve.** HM-DDP optimizes the last 0.5 s of it, then the last 1 s, and so on up to the whole motion, and
+   starts over until the cost settles. Each solve starts at a state of the motion and has one phase, so the
+   result is always one simulation from start to end. Solving the whole motion at once hardly helped: a small
+   change early on makes the fingers miss a grip later.
+3. **Follow.** A finer simulation of the hand carries out the solution, and a search over small finger
+   corrections brings the object back to it every 50 ms. This is the `_mpc` result. It is not HM-DDP's `MPC`.
+
+| Task | Length | Cost, searched and solved | End of the solution, from the target | Follow runs at the target |
+| --- | --- | --- | --- | --- |
+| `sharpa_phone`, 180 degrees | 3.6 s | 40.55 → 40.41 (-0.3 %) | 7.1 degrees, 3.7 mm | 2 of 4 |
+| `sharpa_balls` | 3.8 s | 5.13 → 4.70 (-8 %) | 3.0 mm | 2 of 4 |
+| `sharpa_marker`, 90 degrees | 3.7 s | 18.62 → 18.11 (-3 %) | 4.7 degrees, 9.9 mm | 2 of 4 |
+| `sharpa_egg`, 90 degrees | 1.1 s | 5.18 → 4.50 (-13 %) | 1.0 degrees, 3.2 mm | 3 of 4 |
+| `sharpa_ball`, 90 degrees | 2.9 s | 4.01 → 3.57 (-11 %) | 1.5 degrees, 5.8 mm | 3 of 4 |
+
+<details>
+<summary><b>How reliable it is, and what it leaves out</b></summary>
+
+- When the fingers let go and grip comes from the search, and HM-DDP mostly keeps it. The solutions are local
+  improvements of the searched motion, and those of the phone and the marker stay very close to it.
+- At the target means within 8 degrees and 12 mm for the last 0.5 s, 10 degrees and 15 mm for the phone, and
+  10 mm for the balls. That is looser than the 5 degrees and 10 mm of the cube.
+- The search worked with the first seed for four of the tasks, and with the third for the balls.
+- In the 8 follow runs that missed, the object stayed in the hand; the worst ended 18 degrees and 21 mm off
+  (phone). `both` tries again with a new seed. The search alone, without a solution to follow, was worse in
+  the finer simulation: 0 of 4 for the phone and the marker, 1 of 4 for the balls.
+- The simulated hand has the friction and the masses of the planning model, and the pose of the object is
+  known exactly. The objects are simple shapes with assumed masses.
+- It is not real time: 2 to 11 minutes for each task on 5 threads, with five tasks at once.
+- A valve on a hinge was tried too and left out: with friction in the hinge, three searches did not get
+  through a full turn.
 
 </details>
 
@@ -694,14 +752,16 @@ uv run python -m hm_ddp.examples.both acrobot g1_squat
 for the execution. The files hold the states, the controls, the time step and, where the solver returns
 them, the feedback gains.
 
-- All 29 solutions have been checked apart from the solver: every step follows from the one before
+- All 34 solutions have been checked apart from the solver: every step follows from the one before
   (within 5e-9), and all limits hold (within 4e-7).
-- MPC completes all 29. The simulation assumes 30 ms of planning time, whatever it really takes. With that,
+- MPC completes the 29 tasks other than those of the hand. The simulation assumes 30 ms of planning time, whatever it really takes. With that,
   `g1_reach_down` falls, so its run is with `--latency 0.02`; it also falls with 40 ms.
 - The small systems and ANYmal go on for 1 s after the end, to show that they stay there.
 - The solutions of the motion tracking clips start from an MPC run, see `plan` in `retarget.py`.
   Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
-- The hand tasks (`sharpa_pour`, `sharpa_hammer`, `sharpa_cube`) only have `_mpc`: they run in closed loop,
+- Five hand tasks have both, but a search follows the solution instead of `MPC`, see
+  [above](#five-more-objects-solved-as-one-motion).
+- The other three (`sharpa_pour`, `sharpa_hammer`, `sharpa_cube`) only have `_mpc`: they run in closed loop,
   with a search and HM-DDP over short windows. A solve of the whole cup motion, started from the closed-loop
   run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
   from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost. The hammer and
@@ -832,7 +892,7 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
 | `riccati.py` | Backward pass and linear rollout, compiled with Numba |
 | `solver.py` | `HMDDP`, `Options`, `Result`, and restarts after getting stuck |
 | `mpc.py` | `MPC` |
-| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, the flips of G1, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, repeating a human hand, sensor noise and model errors, video output; `both.py` saves the solution and the MPC run of each task |
+| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, the flips of G1, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, five more objects in the hand, repeating a human hand, sensor noise and model errors, video output; `both.py` saves the solution and the MPC run of each task |
 | `tools/blender/` | Blender (Cycles) snapshot renders of the examples ([README](tools/blender/README.md)) |
 | `tools/benchmark_gpu.py` | Times the parts of the solver on a GPU |
 | `tools/paper/` | Data and plots for the paper: each `*_data.py` runs examples and saves them, the matching `plot_*.py` draws the figures |
@@ -855,8 +915,8 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
   than the simulation.
 - With contacts, solutions depend on the options more than usual: different phase counts
   end in slightly different local optima.
-- The solver does not find by itself how to let go and grip again; `examples/inhand.py` uses a
-  random search for that.
+- The solver does not find by itself how to let go and grip again; `examples/inhand.py` and
+  `examples/hand_tasks.py` use a random search for that.
 - The solver does not choose which feet step or when; the trot follows a given
   schedule, and `examples/quadruped_walk.py` gets one from a random search, which does not
   work for every seed. For G1, a separate rule moves the footholds, and the step times stay fixed.

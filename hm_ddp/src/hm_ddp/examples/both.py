@@ -6,8 +6,9 @@
 For each task there are two results and two videos: ``results/TASK_opt.npz`` and
 ``videos/TASK_opt.mp4`` with the trajectory that HM-DDP solved, and the same with ``_mpc`` for the
 simulated robot that follows it with MPC. The files hold the states ``xs``, the controls ``us``,
-the time step ``dt`` and, for a solution, the feedback gains ``K`` if there are any. The tasks of the
-Sharpa hand only have ``_mpc``.
+the time step ``dt`` and, for a solution, the feedback gains ``K`` if there are any. The Sharpa hand
+follows its solutions with a search over small corrections instead (``hand_tasks.follow``), and three of its
+tasks, those of ``CLOSED_LOOP``, only have ``_mpc``.
 """
 
 import argparse
@@ -22,6 +23,7 @@ from hm_ddp.examples import (
     backflip,
     flips,
     hammer,
+    hand_tasks,
     humanoid,
     inhand,
     planar_quadrotor,
@@ -209,6 +211,23 @@ def run_closed_loop(name, threads, folder):
     print(f"{name}: closed loop {'done' if worked else 'FAILED'}, no solution of the whole motion", flush=True)
 
 
+HANDS = {f"sharpa_{n}": n for n in hand_tasks.TASKS}
+
+
+def run_hand(name, threads, folder):
+    """One of ``hand_tasks.py``: the solution, and a finer simulation of the hand that follows it."""
+    results, videos = Path(folder) / "results", Path(folder) / "videos"
+    results.mkdir(parents=True, exist_ok=True)
+    start = time.perf_counter()
+    task, opt = hand_tasks.solve(HANDS[name], threads, verbose=True)
+    mpc, seed = hand_tasks.perform(task, opt, threads, verbose=True)
+    for kind, r in ("opt", opt), ("mpc", mpc):
+        np.savez_compressed(results / f"{name}_{kind}.npz", xs=r.xs, us=r.us, dt=hand_tasks.DT)
+        hand_tasks.save(task, r, videos / f"{name}_{kind}.mp4")
+    print(f"{name}: cost {opt.costs[0]:.3f} -> {opt.costs[-1]:.3f}, {task.describe(opt.xs[-1])}; followed with seed {seed}: "
+          f"{'done' if mpc.done else 'FAILED'}, {task.describe(mpc.xs[-1])}, {time.perf_counter() - start:.0f} s in total", flush=True)
+
+
 def distances(model, xs, target):
     """Distance of the positions from those of ``target``, which rests at its end; the largest over the joints."""
     target = target[np.minimum(np.arange(len(xs)), len(target) - 1)]
@@ -223,11 +242,14 @@ def main():
     ap.add_argument("--latency", type=float, default=LATENCY, help="assumed planning time of MPC [s]")
     ap.add_argument("--folder", default=ROOT, help="where to put results/ and videos/")
     args = ap.parse_args()
-    if unknown := set(args.tasks) - set(TASKS) - set(CLOSED_LOOP):
+    if unknown := set(args.tasks) - set(TASKS) - set(HANDS) - set(CLOSED_LOOP):
         ap.error(f"unknown: {', '.join(sorted(unknown))}; see --list")
     if args.list or not args.tasks:
-        print(*TASKS, *(f"{n} (MPC only)" for n in CLOSED_LOOP), sep="\n")
+        print(*TASKS, *HANDS, *(f"{n} (MPC only)" for n in CLOSED_LOOP), sep="\n")
     for name in args.tasks:
+        if name in HANDS:
+            run_hand(name, args.threads, args.folder)
+            continue
         if name in CLOSED_LOOP:
             run_closed_loop(name, args.threads, args.folder)
             continue
