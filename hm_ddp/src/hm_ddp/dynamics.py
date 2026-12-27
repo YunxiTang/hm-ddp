@@ -6,6 +6,7 @@ backend can replace this one (see ``warp_dynamics.py``).
 
 import copy
 import os
+from collections import OrderedDict
 from typing import Protocol
 
 import mujoco
@@ -82,9 +83,12 @@ class MujocoCPU:
     max_value = 1e6  # states or controls beyond this count as diverged
 
     def __init__(self, model: mujoco.MjModel, nthread: int | None = None, eps: float = 1e-6,
-                 central: bool = True, skip_jumps: bool = False):
+                 central: bool = True, skip_jumps: bool = False, substeps: int = 1,
+                 keep: int = 0):
         """``skip_jumps`` keeps a contact that is just being made out of the Jacobians, see
-        ``central_difference``. It needs ``central``."""
+        ``central_difference``. It needs ``central``. One step is ``substeps`` steps of the model.
+        The Jacobians at the last ``keep`` different states are stored, so that they are not computed
+        again when the same part of a motion is solved once more."""
         if skip_jumps and not central:
             raise ValueError("skip_jumps needs central differences")
         self.skip_jumps = skip_jumps
@@ -96,8 +100,10 @@ class MujocoCPU:
         self.model = model
         self.nx = self.space.nx
         self.nu = model.nu
-        self.dt = model.opt.timestep
+        self.substeps = substeps
+        self.dt = model.opt.timestep * substeps
         self.eps = eps
+        self.keep, self._kept = keep, OrderedDict()
         self.difference = central_difference if central else forward_difference
         nthread = nthread or os.cpu_count() or 1
         self._data = [mujoco.MjData(model) for _ in range(nthread)]
@@ -126,13 +132,28 @@ class MujocoCPU:
         state = np.zeros((len(x), self._nstate))
         state[:, 1 : 1 + self.nx] = x
         out, _ = self._pool.rollout(
-            self.model, self._data, state, np.ascontiguousarray(u)[:, None, :]
+            self.model, self._data, state, np.repeat(u[:, None], self.substeps, axis=1)
         )
-        y = out[:, 0, 1 : 1 + self.nx]
+        y = out[:, -1, 1 : 1 + self.nx]
         y[bad] = np.nan
         return y
 
     def linearize(self, x, u):
+        if not self.keep:
+            return self._linearize(x, u)
+        keys = [a.tobytes() + b.tobytes() for a, b in zip(x, u)]
+        new = [i for i, key in enumerate(keys) if key not in self._kept]
+        if new:
+            for i, *jac in zip(new, *self._linearize(x[new], u[new])):
+                self._kept[keys[i]] = [j.copy() for j in jac]
+        for key in keys:
+            self._kept.move_to_end(key)
+        out = tuple(np.array(j) for j in zip(*(self._kept[key] for key in keys)))
+        while len(self._kept) > self.keep:
+            self._kept.popitem(last=False)
+        return out
+
+    def _linearize(self, x, u):
         if self.skip_jumps:
             return central_difference(self.step, self.space, x, u, self.eps, skip_jumps=True)
         return self.difference(self.step, self.space, x, u, self.eps)

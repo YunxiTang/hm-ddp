@@ -216,7 +216,7 @@ def run_searched(name, threads, folder):
         mpc, seed = hand_tasks.perform(task, opt, threads, verbose=True)
         video, describe = functools.partial(hand_tasks.save, task), task.describe
     for kind, r in ("opt", opt), ("mpc", mpc):
-        np.savez_compressed(results / f"{name}_{kind}.npz", xs=r.xs, us=r.us, dt=opt.model.opt.timestep)
+        np.savez_compressed(results / f"{name}_{kind}.npz", xs=r.xs, us=r.us, dt=hand_tasks.DT)
         video(r, videos / f"{name}_{kind}.mp4")
     print(f"{name}: cost {opt.costs[0]:.3f} -> {opt.costs[-1]:.3f}, {describe(opt.xs[-1])}; followed with seed {seed}: "
           f"{'done' if mpc.done else 'FAILED'}, {describe(mpc.xs[-1])}, {time.perf_counter() - start:.0f} s in total", flush=True)

@@ -91,8 +91,9 @@ Goal: at least 7 of 10 new seeds give a valid walk, with at most 50 cm of slidin
 - [ ] Find another way to 16 of 20. `back` needs it most.
 
 - [x] Five more objects (`hand_tasks.py`), each solved as one motion: search in the planning model, then HM-iLQR
-      from the end backwards. The phone and the marker gain little (0.3 and 3 %).
-- [x] The same for the cube and the hammer. In the finer simulation both slip and need a correction at the end.
+      from the end backwards. The phone and the marker gain little (3 %).
+- [x] The same for the cube and the hammer. With the quicker contacts below, only the hammer
+      still needs a correction at the end, in 1 of 5 runs.
 - [x] Push-T (`push_t.py`), with the same method
 - [ ] Follow the solutions of the hand and of Push-T with `MPC`, which loses the contact, instead of a search
 
@@ -146,7 +147,10 @@ Tried on 27 December 2026 and dropped: Newton 1.9 with hydroelastic contact, thr
 Found on the way: the fingertips of the planning model are so soft that they sink into the objects by 0.7 to 1.9 mm
 in the median and by 7 to 19 mm at most, on the solutions for the cube, egg, hammer and marker.
 
-- [ ] Stiffer fingertips in the planning model, first on one hand task
+- [x] Stiffer contacts in the planning model: two simulation steps of 5 ms for each step, with a time constant of 10 ms.
+      The deepest overlap falls to 3 to 5 mm, and follow runs reach the target more often. The balls slip out of their
+      grasp with it and keep the soft contacts; from another grasp, 1 of 8 follow runs worked.
+- [x] Faster line search at contacts (`all_steps`, `reg_first`), and stored Jacobians (`keep`)
 
 ## 5. Smoothed Jacobians
 

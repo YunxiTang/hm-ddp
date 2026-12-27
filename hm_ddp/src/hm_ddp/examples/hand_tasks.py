@@ -17,6 +17,7 @@ phase, so that no gaps can appear. When the fingers grip mostly stays as the sea
 """
 
 import argparse
+import copy
 import os
 import time
 from dataclasses import dataclass, replace
@@ -59,9 +60,19 @@ class Task:
     seconds = 6.0  # for the search
     hold_rotation = 50.0  # weight of the rotation when following a solution
     lead = 30.0  # degrees that the search tries to turn the object within a motion
+    substeps = 2  # simulation steps in one step of the plan
+    contact = 0.01  # s, time constant of all contacts, at least two simulation steps; None: that of each geom
+    first = 0  # seed of the first search
     view = (-0.02, 0.0, 0.05), 0.36, 15, -52  # of the video: where it looks, distance, azimuth, elevation
 
-    def model(self, timestep=DT, friction=1.0):
+    def model(self, timestep=None, friction=1.0):
+        """The hand with its object, by default at the time step of the plan."""
+        model = self.build(timestep or DT / self.substeps, friction)
+        if self.contact:  # quicker contacts, so that the fingers sink less into the object
+            model.geom_solref[(model.geom_contype | model.geom_conaffinity) > 0] = self.contact, 1
+        return model
+
+    def build(self, timestep, friction):
         spec, lean, turn = palm_up(timestep)
         self.add(spec, spec.body("right_hand_C_MC").pos, lean, turn)
         return finish(spec, friction)
@@ -151,6 +162,7 @@ class Phone(Task):
 
 class Marker(Task):
     axis, place, lie = (1, 0, 0), (0.05, 0, 0.09), (0, 0, 90)
+    first = 6  # what most other seeds find ends in a loose grip, and is lost when it is followed
 
     def shape(self, body):
         body.add_geom(type=CYLINDER, size=[0.012, 0.065, 0], quat=ALONG_X, mass=0.03, rgba=[0.95, 0.95, 0.93, 1])
@@ -180,6 +192,7 @@ class Ball(Task):
 class Balls(Task):
     """Two balls that trade places. How they turn does not matter."""
 
+    substeps, contact = 1, None  # with quicker contacts, a ball slips out of this grasp
     rest = np.array([1.6, 0, 0.4, 0, 0.6, *[0.8, 0, 1.0, 0.6] * 3, 0.3, 0.95, 0, 1.0, 0.6])
     radius, seconds, near, lead, hold_rotation = 0.022, 8.0, 0.01, 50.0, 0.0
     where = np.r_[JOINTS : JOINTS + 3, JOINTS + 7 : JOINTS + 10]
@@ -234,11 +247,11 @@ class Balls(Task):
 class Cube(Task):
     near = inhand.REACHED
 
-    def model(self, timestep=DT, friction=1.0):
+    def build(self, timestep, friction):
         return inhand.hand(timestep, friction, stickers=True)
 
     def corrector(self, seed, threads):
-        return inhand.Hand(inhand.Goal(self.pos, self.rot), None, seed, threads)
+        return inhand.Hand(inhand.Goal(self.pos, self.rot), None, seed, threads, self.model)
 
 
 class Hammer(Task):
@@ -249,14 +262,14 @@ class Hammer(Task):
     shift, reach = 0.06, 0.03  # m that the hammer moves, and that the search tries to move it within a motion
     view = (-0.03, -0.1, 0.05), 0.5, 180, -38
 
-    def model(self, timestep=DT, friction=1.0):
+    def build(self, timestep, friction):
         return hammer.hand(timestep, friction)
 
     def grasp(self, model):
         return hammer.grasp(model)
 
     def corrector(self, seed, threads):
-        return inhand.Hand(inhand.Goal(self.pos, self.rot), hammer.SETTINGS, seed, threads, hammer.hand, hammer.GRASP)
+        return inhand.Hand(inhand.Goal(self.pos, self.rot), hammer.SETTINGS, seed, threads, self.model, hammer.GRASP)
 
     def begin(self, x):
         super().begin(x)
@@ -286,7 +299,7 @@ def explore(task, seed=0, threads=None, samples=512, spread=0.6):
     model = task.model()
     low, high = model.actuator_ctrlrange.T
     rest, nq = np.clip(task.rest, low, high), model.nq
-    pool, dyn = search.Simulator(model, threads), MujocoCPU(model, nthread=1)
+    pool, dyn = search.Simulator(model, threads), MujocoCPU(model, nthread=1, substeps=task.substeps)
     reach, shape = np.minimum(high - low, 1), search.shape(HORIZON, KNOTS)
     x = task.grasp(model)
     task.begin(x)
@@ -302,7 +315,7 @@ def explore(task, seed=0, threads=None, samples=512, spread=0.6):
         knots = search.changes(rng, samples, KNOTS, JOINTS, [0.1, 0.4, 1.0], spread, reach)
         tries = np.clip(us + shape @ knots, low, high)
         tries[1] = rest
-        us = tries[np.argmin(cost(pool(model, x, tries)[0], tries))]
+        us = tries[np.argmin(cost(pool(model, x, tries, task.substeps)[0], tries))]
         steps = rollout(dyn, x, us[:EVERY])  # exactly the steps of HM-iLQR
         x = steps[-1]
         xs.extend(steps[1:])
@@ -342,9 +355,11 @@ def improve(task, motion, threads=None, sweeps=30, minutes=8.0, verbose=False):
     m, xs, us = motion.model, motion.xs, motion.us
     task.begin(xs[0])
     p, (low, high) = problem(task, m, xs), m.actuator_ctrlrange.T
-    options = Options(phases=1, max_outer=1, max_inner=8, tau0=1e-3, merge=False, restarts=0)
-    exact = MujocoCPU(m, nthread=threads)
-    models = [MujocoCPU(m, nthread=threads, eps=e) for e in STEPS]
+    # At contacts only short steps lower the cost, and weak damping changes nothing
+    options = Options(phases=1, max_outer=1, max_inner=8, tau0=1e-3, merge=False, restarts=0,
+                      all_steps=True, reg_first=1e-2, reg_last=1e2)
+    exact = MujocoCPU(m, nthread=threads, substeps=task.substeps)
+    models = [MujocoCPU(m, nthread=threads, eps=e, substeps=task.substeps, keep=2 * len(us)) for e in STEPS]
     costs, stop = [p.cost(xs, us, exact)], time.perf_counter() + 60 * minutes
     for i in range(sweeps):
         cost = costs[-1]
@@ -377,7 +392,7 @@ def rollout(dyn, x, us):
 
 def solve(name, threads=None, tries=8, verbose=False, **options):
     """One motion that HM-iLQR optimized as a whole: (task, motion). A failed search gets a new seed."""
-    for seed in range(tries):
+    for seed in range(TASKS[name].first, TASKS[name].first + tries):
         task = TASKS[name]()
         start = explore(task, seed, threads)
         if verbose:
@@ -422,7 +437,7 @@ def follow(task, motion, seed=0, threads=None, samples=512, finalists=12, horizo
         tries = plan + change + shape @ search.changes(rng, samples, KNOTS, JOINTS, [0.02, 0.1, 0.3], reach)
         tries[1] = plan
         tries = np.clip(tries, low, high)
-        best = np.argsort(cost(pool(m, x, tries)[0], tries, t))[:finalists]
+        best = np.argsort(cost(pool(m, x, tries, task.substeps)[0], tries, t))[:finalists]
         some = np.tile(tries[best], (len(checks), 1, 1))
         out = pool([c for c in checks for _ in best], x, some, FINE)[0]
         us = tries[best[np.argmin(cost(out, some, t).reshape(len(checks), -1).mean(0))]]
@@ -443,15 +458,15 @@ def follow(task, motion, seed=0, threads=None, samples=512, finalists=12, horizo
 def perform(task, motion, threads=None, tries=6, verbose=False):
     """``follow`` with a new seed after each failure: (motion, seed).
 
-    The cube and the hammer slip more at the finer time step than in the planning model, and end up to
-    4 cm from the target. For them, the search and the placement of ``inhand.py`` go on from there.
+    If the cube or the hammer does not end at the target, the search and the placement of ``inhand.py``
+    go on from there.
     """
     for seed in range(tries):
         rest = task.corrector(seed, threads)
-        r = follow(task, motion, seed, threads, after=0.2 if rest else 1.0)
+        r = follow(task, motion, seed, threads)
         if verbose:
             print(f"  follow, seed {seed}: {'done' if r.done else 'failed'}, {task.describe(r.xs[-1])}", flush=True)
-        if rest and not task.lost(r.xs[-1]):
+        if rest and not r.done and not task.lost(r.xs[-1]):
             end = inhand.move(rest, task.model(DT / FINE), r.xs[-1], task.seconds)
             r = replace(r, xs=np.r_[r.xs, end.xs[1:]], us=np.r_[r.us, end.us], done=end.success)
             if verbose:
@@ -464,7 +479,8 @@ def perform(task, motion, threads=None, tries=6, verbose=False):
 
 def save(task, motion, filename):
     """A video with the target in translucent green."""
-    m, pause = motion.model, 40
+    m, pause = copy.copy(motion.model), 40
+    m.opt.timestep = DT  # between two states
     task.begin(motion.xs[0])
     xs = np.r_[np.tile(motion.xs[0], (pause, 1)), motion.xs, np.tile(motion.xs[-1], (pause, 1))]
     bodies = [m.jnt_bodyid[j] for j in range(m.njnt) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE]

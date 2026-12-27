@@ -25,6 +25,9 @@ NO_GAIN = 10  # with damping, stop when this many steps together gain less than 
 class Options:
     phases: int = 100
     n_alphas: int = 12
+    reg_first: float = 1e-6  # weight of the damping after the first failed step
+    reg_last: float = 1e8  # gives up beyond it
+    all_steps: bool = False  # simulate all step sizes at once, for problems where long steps fail
     max_inner: int = 100
     max_small: int = 8  # stalled after this many steps in a row below 0.1
     merge: bool | None = None  # merge the phases when stalled; None: float64 only, without damping
@@ -217,8 +220,8 @@ class HMDDP:
             lx, lu, lxx, luu, lux, vx, vxx = terms
             pd, k, K_new, v, V = backward(A, B, gaps, *terms, reg)
             if not pd:
-                reg = max(10 * reg, 1e-6)
-                if reg > 1e8:
+                reg = max(10 * reg, o.reg_first)
+                if reg > o.reg_last:
                     break
                 continue
             K = K_new
@@ -251,7 +254,7 @@ class HMDDP:
             noise = self.noise * (1 + abs(m0))
             # the full step usually passes, and tiny steps are rarely needed, so only
             # simulate them when the larger ones fail
-            for alphas in np.split(tries, [1, 4]):
+            for alphas in [tries] if o.all_steps else np.split(tries, [1, 4]):
                 if not len(alphas):
                     break
                 x_starts = self.dyn.space.integrate(
@@ -271,8 +274,8 @@ class HMDDP:
                 if ok.any():
                     break
             if not ok.any():
-                reg = max(10 * reg, 1e-6)
-                if reg > 1e8:
+                reg = max(10 * reg, o.reg_first)
+                if reg > o.reg_last:
                     stuck = o.damping  # no step lowers the merit, however small
                     break
                 continue
@@ -281,7 +284,7 @@ class HMDDP:
             steps += 1
             small = small + 1 if alphas[a] < 0.1 else 0
             if not o.damping:
-                reg = 0.0 if reg < 1e-6 else reg / 10
+                reg = 0.0 if reg < o.reg_first else reg / 10
             elif alphas[a] == 1:
                 reg = 0.0 if reg < 1e-7 else reg / 3
             elif alphas[a] < 0.5:

@@ -254,18 +254,23 @@ Unlike the programs above, this one solves for the whole motion:
    change early on makes the fingers miss a grip later.
 3. **Follow.** A finer simulation of the hand carries out the solution, and a search over small finger
    corrections brings the object back to it every 50 ms. This is the `_mpc` result. It is not HM-iLQR's `MPC`.
-   The cube and the hammer slip more in the finer simulation and end up to 4 cm from the target. For them, the
-   search and placement of the programs above go on from there.
+   If the cube or the hammer does not end at the target, the search and placement of the programs above go on
+   from there.
+
+The planning model takes two simulation steps of 5 ms for each step of 10 ms, with contacts twice as quick as
+MuJoCo's default. At 10 ms the contacts have to be softer, and the fingers sank up to 11 to 19 mm into the phone,
+the marker, the cube and the hammer; now it is 3 to 5 mm. The balls keep the soft contacts, since one slips out of their
+grasp with quicker ones.
 
 | Task | Length | Cost, searched and solved | End of the solution, from the target | Follow runs at the target |
 | --- | --- | --- | --- | --- |
-| `sharpa_phone`, 180 degrees | 3.6 s | 40.55 → 40.41 (-0.3 %) | 7.1 degrees, 3.7 mm | 2 of 4 |
-| `sharpa_balls` | 3.8 s | 5.13 → 4.70 (-8 %) | 3.0 mm | 2 of 4 |
-| `sharpa_marker`, 90 degrees | 3.7 s | 18.62 → 18.11 (-3 %) | 4.7 degrees, 9.9 mm | 2 of 4 |
-| `sharpa_egg`, 90 degrees | 1.1 s | 5.18 → 4.50 (-13 %) | 1.0 degrees, 3.2 mm | 3 of 4 |
-| `sharpa_ball`, 90 degrees | 2.9 s | 4.01 → 3.57 (-11 %) | 1.5 degrees, 5.8 mm | 3 of 4 |
-| `sharpa_cube`, 90 degrees | 2.1 s | 5.13 → 4.91 (-4 %) | 2.2 degrees, 5.1 mm | 2 of 6, after correcting |
-| `sharpa_hammer`, 6 cm | 1.2 s | 15.03 → 15.02 (-0.05 %) | 2.6 degrees, 1.3 mm | 6 of 6, after correcting |
+| `sharpa_phone`, 180 degrees | 7.4 s | 49.43 → 47.80 (-3 %) | 2.5 degrees, 4.5 mm | 5 of 5 |
+| `sharpa_balls` | 3.8 s | 5.13 → 4.70 (-8 %) | 3.0 mm | 10 of 12 |
+| `sharpa_marker`, 90 degrees | 4.0 s | 19.56 → 18.97 (-3 %) | 3.2 degrees, 8.5 mm | 5 of 5 |
+| `sharpa_egg`, 90 degrees | 1.0 s | 2.13 → 1.76 (-17 %) | 0.3 degrees, 3.5 mm | 5 of 5 |
+| `sharpa_ball`, 90 degrees | 1.1 s | 3.15 → 1.71 (-46 %) | 0.6 degrees, 0.4 mm | 5 of 5 |
+| `sharpa_cube`, 90 degrees | 3.8 s | 5.60 → 5.32 (-5 %) | 0.9 degrees, 3.6 mm | 5 of 5 |
+| `sharpa_hammer`, 6 cm | 2.7 s | 31.99 → 31.95 (-0.1 %) | 1.8 degrees, 2.2 mm | 4 of 5, 5 of 5 after correcting |
 
 <details>
 <summary><b>How reliable it is, and what it leaves out</b></summary>
@@ -274,15 +279,16 @@ Unlike the programs above, this one solves for the whole motion:
   improvements of the searched motion, and those of the phone, the marker and the hammer stay very close to it.
 - At the target means within 8 degrees and 12 mm for the last 0.5 s, 10 degrees and 15 mm for the phone, and
   10 mm for the balls. That is looser than the 5 degrees and 10 mm of the cube and the hammer.
-- The follow runs of the cube had 4 s for the correction in the table. The program allows 6 s, and with that
-  its first seed works, after 6.8 s with the placement. The hammer needs 3.1 to 7.9 s.
-- The search worked with the first seed for all but the balls, which needed the third.
-- In the 8 follow runs of the first five that missed, the object stayed in the hand; the worst ended 18 degrees and 21 mm off
-  (phone). `both` tries again with a new seed. The search alone, without a solution to follow, was worse in
-  the finer simulation: 0 of 4 for the phone and the marker, 1 of 4 for the balls.
+- The search needs up to three seeds. For the marker it matters which: of six solutions from different seeds, only the one
+  used here (seed 6) was followed in all runs. Four were never followed, and one in 2 of 4 runs.
+- In the first follow run of the hammer that missed, it ended 10.4 mm off, where 10 mm count. `both` tries again
+  with a new seed if a run fails.
 - The simulated hand has the friction and the masses of the planning model, and the pose of the object is
   known exactly. The objects are simple shapes with assumed masses.
-- It is not real time: 2 to 11 minutes for each task on 5 threads, with five tasks at once.
+- It is not real time: HM-iLQR had 1 to 12 minutes for each task on 5 or 6 threads, with several tasks at once, and
+  the search up to several minutes more. At contacts only short steps lower the cost, so the line search tries all
+  step sizes at once and starts with a damping that has an effect. In 60 s this lowered the cost by 2.9, 19.9 and
+  3.6 % on the cube, the egg and the marker, against 1.4, 15.9 and 0.5 % before.
 - A valve on a hinge was tried too and left out: with friction in the hinge, three searches did not get
   through a full turn.
 

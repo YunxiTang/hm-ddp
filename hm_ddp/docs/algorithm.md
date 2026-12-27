@@ -405,6 +405,8 @@ apart (`examples/limbs.py`). These are applications of the solver, not part of i
 | `max_small` | 8 | small steps in a row before merging |
 | `merge` | None | merge stalled phases; None means float64 backends only, without `damping` |
 | `damping` | False | adapt $\mu$ to the last step and accept a minimum on a kink (section 6.7) |
+| `reg_first`, `reg_last` | 1e-6, 1e8 | $\mu$ after the first failed step, and the largest one before giving up |
+| `all_steps` | False | simulate all step sizes at once, for problems where long steps fail, such as the hand |
 | `stall`, `stall_tol` | 5, 1e-3 | infeasibility detection |
 | `restarts`, `restart_scale`, `seed` | 12, (0.1, 2), 0 | new tries from changed guesses |
 
