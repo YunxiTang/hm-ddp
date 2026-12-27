@@ -13,6 +13,7 @@
 | `13_23.bvh` | sweep floor | `sweep` |
 | `18_15.bvh` | chicken dance (2 subjects - subject A) | `chicken` |
 | `79_01.bvh` | chopping wood | `chop` |
+| `90_08.bvh` | side flip | the side flip of `flips.py` |
 
 These are unmodified files from
 Bruce Hahne's BVH conversion of the CMU Graphics Lab Motion Capture Database, downloaded

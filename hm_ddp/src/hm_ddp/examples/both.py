@@ -20,6 +20,7 @@ import numpy as np
 from hm_ddp import HMDDP, MPC, MujocoCPU, Options, Problem
 from hm_ddp.examples import (
     backflip,
+    flips,
     hammer,
     humanoid,
     inhand,
@@ -43,7 +44,7 @@ LATENCY = 0.03  # s, assumed planning time, so that the result does not depend o
 
 def save(name, kind, model, xs, us, view, K=None, folder=ROOT, **video):
     """Write ``results/name_kind.npz`` and ``videos/name_kind.mp4``. The solution of a motion tracking
-    clip is drawn next to the recorded person."""
+    clip and of the side flip is drawn next to the recorded person."""
     results = Path(folder) / "results"
     results.mkdir(parents=True, exist_ok=True)
     gains = {} if K is None else {"K": K}
@@ -51,6 +52,8 @@ def save(name, kind, model, xs, us, view, K=None, folder=ROOT, **video):
     filename = Path(folder) / "videos" / f"{name}_{kind}.mp4"
     if kind == "opt" and TASKS.get(name) is clip:
         retarget.save(model, xs, name.removeprefix("g1_"), filename)
+    elif kind == "opt" and name == "g1_sideflip":
+        save_video(model, xs, filename, *flips.view("sideflip", xs, True), decorate=flips.person(model))
     else:
         save_video(model, xs, filename, *view, **video)
 
@@ -132,9 +135,10 @@ def clip(name, threads, latency):
 
 
 def flip(name, threads, latency):
-    m, r, _ = backflip.solve(threads)
+    """One of the flips of ``flips.py``."""
+    m, r, _ = flips.solve(name.removeprefix("g1_"), threads)
     x, u, times, up = backflip.perform(m, r.xs, r.us, threads, latency)
-    return m, (r.xs, r.us, r.K), (x, u), up, times, ((r.xs[:, 0].mean(), 0, 0.75), 3.2, 90, -8)
+    return m, (r.xs, r.us, r.K), (x, u), up, times, flips.view(name.removeprefix("g1_"), r.xs)
 
 
 def steps(name, threads, latency):
@@ -169,7 +173,7 @@ def box(name, threads, latency):
 
 
 TASKS = {**{n: system for n in ("planar_quadrotor", *systems.SYSTEMS)},
-         **{f"g1_{n}": clip for n in retarget.CLIPS}, "g1_steps": steps, "g1_backflip": flip,
+         **{f"g1_{n}": clip for n in retarget.CLIPS}, "g1_steps": steps, **{f"g1_{n}": flip for n in flips.FLIPS},
          "quadruped_walk": free_walk, "push": box}
 
 

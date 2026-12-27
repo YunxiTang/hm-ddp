@@ -21,6 +21,7 @@ remain.
 - [x] A valid walk without a foot schedule for 9 of 10 new seeds (section 1)
 - [x] Five more G1 clips, 13 in all (section 6)
 - [x] G1 backflip, solved from a sketch (`examples/backflip.py`)
+- [x] Forward flip and side flip (`examples/flips.py`), the side flip after a CMU recording
 - [x] A solution and an MPC run for each task (`examples/both.py`)
 - [x] Backflip on the usual planning floor: the solve starts from an MPC run on that floor. Stiffening
       the floor step by step had stopped at 8.3 mm instead of 3 mm; the reason is not known

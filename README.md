@@ -15,7 +15,7 @@
 ## Highlights
 
 - **One solver for every task:** dynamics, torque, joint, obstacle and self-collision limits in one method.
-- **Solves whole motions:** trajectory optimization turns a rough sketch into a G1 backflip.
+- **Solves whole motions:** trajectory optimization turns rough sketches into G1 flips: backward, forward and sideways.
 - **Runs in real time:** G1 replans its whole body every 20 ms, in about 14 ms on an 18-core Mac.
 - **Recovers from pushes:** while walking, G1 moves its footholds and takes extra steps.
 - **Follows people:** G1 repeats recorded human motions, even dances with steps and kicks, within its own limits.
@@ -39,7 +39,9 @@ Sharpa hand only have `_mpc` ([details](hm_ddp/README.md#solution-and-mpc-run-of
 ## Tasks
 
 Green is the goal, red arrows are pushes, and the skeleton is the recorded person
-(blue: left side, orange: right side).
+(blue: left side, orange: right side). The recorded motions of G1 are from the
+[CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu)
+([which recordings](hm_ddp/README.md#where-the-reference-motions-come-from)).
 
 ### Classic control
 
@@ -134,15 +136,18 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 
 [How it works and results](hm_ddp/README.md#motion-tracking-unitree-g1)
 
-### Backflip: Unitree G1
+### Flips: Unitree G1
 
 <table>
   <tr>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_backflip.gif" width="260" alt="Backflip"><br><sub>Backflip, solved from a rough sketch</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_frontflip.gif" width="260" alt="Forward flip"><br><sub>Forward flip</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_sideflip.gif" width="260" alt="Side flip"><br><sub>Side flip, after a recorded person</sub></td>
   </tr>
 </table>
 
-[How it works and results](hm_ddp/README.md#backflip-unitree-g1)
+How it works and results: [backflip](hm_ddp/README.md#backflip-unitree-g1),
+[forward and side flip](hm_ddp/README.md#forward-and-side-flip-unitree-g1)
 
 ## Repository
 

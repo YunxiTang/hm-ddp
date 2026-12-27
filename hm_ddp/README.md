@@ -13,6 +13,7 @@ place of their augmented Lagrangian (AL) and relaxed-barrier stages.
 | [Humanoid walking: Unitree G1](#humanoid-walking-unitree-g1) | [Limitations](#limitations) |
 | [Motion tracking: Unitree G1](#motion-tracking-unitree-g1) | [Solution and MPC run of each task](#solution-and-mpc-run-of-each-task) |
 | [Backflip: Unitree G1](#backflip-unitree-g1) | [Algorithm in detail](docs/algorithm.md) |
+| [Forward and side flip: Unitree G1](#forward-and-side-flip-unitree-g1) | [Sources of the motions](#where-the-reference-motions-come-from) |
 
 In the videos, green is the goal, red arrows are pushes, and the skeleton is the recorded person
 (blue: left side, orange: right side).
@@ -583,6 +584,37 @@ without a push, and `chop` twice.
 
 </details>
 
+### Where the reference motions come from
+
+All recorded motions are from the [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu),
+in [Bruce Hahne's BVH conversion](https://github.com/una-dinosauria/cmu-mocap). The files are in
+`examples/assets/cmu_mocap`, unmodified. "CMU's description" is that of the whole recording.
+
+| Clip | Recording (subject_trial) | CMU's description | Part used |
+| --- | --- | --- | --- |
+| `squat` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 31.4–34.8 s |
+| `reach_down` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 15.2–18.1 s |
+| `twist` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 4.0–7.8 s |
+| `golf` | [64_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=64) | golf: swing | 0.3–4.0 s |
+| `scoop` | [02_06](https://mocap.cs.cmu.edu/search.php?subjectnumber=2) | bend over, scoop up, rise, lift arm | 8.4–11.2 s |
+| `wash` | [14_10](https://mocap.cs.cmu.edu/search.php?subjectnumber=14) | wash windows | 17.0–21.0 s |
+| `lambada` | [55_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=55) | lambada dance | 9.85–17.0 s |
+| `charleston` | [93_03](https://mocap.cs.cmu.edu/search.php?subjectnumber=93) | charleston_01 | 0.1–3.65 s |
+| `signals` | [29_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=29) | basketball signals | 0.8–5.8 s |
+| `balance` | [49_19](https://mocap.cs.cmu.edu/search.php?subjectnumber=49) | balance on one leg, outstretched arms | 0.9–5.0 s |
+| `boxing` | [13_18](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | boxing | 1.3–4.8 s |
+| `walk` | [41_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=41) | navigate - walk forward, backward, sideways, on a diagonal | 0.3–5.5 s |
+| `sweep` | [13_23](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | sweep floor | 9.0–14.0 s |
+| `chicken` | [18_15](https://mocap.cs.cmu.edu/search.php?subjectnumber=18) | chicken dance (2 subjects - subject A) | 0.8–6.2 s |
+| `chop` | [79_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | chopping wood | 0.2–4.7 s |
+| `sideflip` | [90_08](https://mocap.cs.cmu.edu/search.php?subjectnumber=90) | side flip | 1.25–2.45 s |
+
+CMU allows any use of the data and asks for this note: the data used in this project was obtained from
+mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+The other motions have no recording: the backflip and the forward flip start from a sketch made in
+`backflip.py`, and the pouring hand follows a human hand from TACO (see [above](#repeating-a-human-hand)).
+
 ## Backflip: Unitree G1
 
 <p align="center"><img src="docs/gifs/g1_backflip.gif" width="360" alt="G1 does a backflip"></p>
@@ -618,6 +650,36 @@ a direct solve from it gets stuck, so there are three stages:
   assumed planning times of 20 and of 30 ms. Its joints are up to 0.84 rad off on the way.
   It was not tested with pushes or model errors.
 
+## Forward and side flip: Unitree G1
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_frontflip.gif" width="360" alt="G1 does a forward flip"><br><sub>Forward flip</sub></td>
+    <td align="center"><img src="docs/gifs/g1_sideflip.gif" width="360" alt="G1 does a side flip next to the recorded person"><br><sub>Side flip, next to the recorded person</sub></td>
+  </tr>
+</table>
+
+```sh
+uv run python -m hm_ddp.examples.flips frontflip --video frontflip.mp4
+uv run python -m hm_ddp.examples.flips sideflip --video sideflip.mp4
+uv run python -m hm_ddp.examples.both g1_frontflip g1_sideflip  # the solutions and the MPC runs
+```
+
+Both go through the three stages of the backflip. Only the sketches differ (`examples/flips.py`):
+
+- **Forward flip.** The sketch of the backflip, played backward. We found no free forward flip among the
+  acrobatic recordings of the CMU database: the forward ones use the hands or roll on the floor.
+- **Side flip.** Recording 90_08: the person pushes off with one leg, does not touch the floor with the hands, and
+  lands on both feet. The trunk, arms and legs of the sketch point in the recorded directions. The hop before the
+  flip is left out, and G1 stays in the air for about 0.5 s, twice as long as the person.
+
+Both solutions have no gaps, keep the same limits as the backflip and end standing. They take 5 to 9 minutes
+with about 10 threads. MPC lands both in simulation with an assumed planning time of 30 ms.
+
+They depend on the take-off speed more than the backflip does. The forward flip works at 3.0 m/s (the default)
+and fails at 2.7 and 2.8 m/s; the side flip works at 2.0 and 2.4 m/s (the default) and fails at 2.8 m/s.
+Like the backflip, they do not meet the strict stopping test.
+
 # Reference
 
 ## Solution and MPC run of each task
@@ -632,13 +694,13 @@ uv run python -m hm_ddp.examples.both acrobot g1_squat
 for the execution. The files hold the states, the controls, the time step and, where the solver returns
 them, the feedback gains.
 
-- All 27 solutions have been checked apart from the solver: every step follows from the one before
+- All 29 solutions have been checked apart from the solver: every step follows from the one before
   (within 5e-9), and all limits hold (within 4e-7).
-- MPC completes all 27. The simulation assumes 30 ms of planning time, whatever it really takes. With that,
+- MPC completes all 29. The simulation assumes 30 ms of planning time, whatever it really takes. With that,
   `g1_reach_down` falls, so its run is with `--latency 0.02`; it also falls with 40 ms.
 - The small systems and ANYmal go on for 1 s after the end, to show that they stay there.
 - The solutions of the motion tracking clips start from an MPC run, see `plan` in `retarget.py`.
-  Their `_opt` videos show the recorded person (CMU) next to G1.
+  Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
 - The hand tasks (`sharpa_pour`, `sharpa_hammer`, `sharpa_cube`) only have `_mpc`: they run in closed loop,
   with a search and HM-DDP over short windows. A solve of the whole cup motion, started from the closed-loop
   run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
@@ -770,7 +832,7 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
 | `riccati.py` | Backward pass and linear rollout, compiled with Numba |
 | `solver.py` | `HMDDP`, `Options`, `Result`, and restarts after getting stuck |
 | `mpc.py` | `MPC` |
-| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, the G1 backflip, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, repeating a human hand, sensor noise and model errors, video output; `both.py` saves the solution and the MPC run of each task |
+| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, the flips of G1, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, repeating a human hand, sensor noise and model errors, video output; `both.py` saves the solution and the MPC run of each task |
 | `tools/blender/` | Blender (Cycles) snapshot renders of the examples ([README](tools/blender/README.md)) |
 | `tools/benchmark_gpu.py` | Times the parts of the solver on a GPU |
 | `tools/paper/` | Data and plots for the paper: each `*_data.py` runs examples and saves them, the matching `plot_*.py` draws the figures |

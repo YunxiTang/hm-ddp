@@ -284,7 +284,7 @@ def problem(m, xs):
                    path=path, path_jac=path_jac, uref=0.0)
 
 
-def assisted(threads=None, rounds=25, closed=0.3, rise=RISE, verbose=False):
+def assisted(threads=None, rounds=25, closed=0.3, rise=RISE, verbose=False, sketch=Sketch):
     """A flip near the sketch, from helper forces that fade out: states, controls, last force [N].
 
     The help only shrinks after a round that leaves no gap above ``closed``.
@@ -292,7 +292,7 @@ def assisted(threads=None, rounds=25, closed=0.3, rise=RISE, verbose=False):
     m = planning_model(gradual=True)
     helped, nu = planning_model(helpers=True, gradual=True), m.nu
     limit = m.actuator_forcerange[:, 1]
-    xs, forces = press(helped, Sketch(m, rise))
+    xs, forces = press(helped, sketch(m, rise))
     p = problem(m, xs)
     us = np.c_[np.clip(forces[:, 6:], -1.5 * limit, 1.5 * limit), np.clip(forces[:, :6] / HELP, -15, 15)]
     slack = 1.05 * np.maximum(np.abs(us[:, :nu]) - limit, 0).max(0) + 1  # N m beyond the limits
@@ -443,11 +443,11 @@ def stiffen(m, flip, threads=None, verbose=False):
     return best, worst
 
 
-def solve(threads=None, rise=RISE, verbose=False):
-    """The flip from the sketch: (model, result, worst limit). A limit is met if it is <= 0."""
+def solve(threads=None, rise=RISE, verbose=False, sketch=Sketch):
+    """The flip from a ``sketch``: (model, result, worst limit). A limit is met if it is <= 0."""
     if verbose:
         print("with helper forces:", flush=True)
-    xs, us, force = assisted(threads, rise=rise, verbose=verbose)
+    xs, us, force = assisted(threads, rise=rise, verbose=verbose, sketch=sketch)
     if verbose:
         print("without:", flush=True)
     found = converge(planning_model(gradual=True), xs, us, xs, threads, verbose=verbose)
