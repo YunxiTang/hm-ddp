@@ -553,8 +553,9 @@ With 40 to 45 % of the friction, no 40 N s push was survived in the first tests.
 Robustness also depends on the settings. With the very soft contacts tried first, or the full
 feedback gains, the robot often fell even without a push.
 
-`--plan` solves the whole motion at once instead. It does not converge yet: after 85 s the
-terminal error was still about 5e-4 and the inner iterations stalled.
+`--plan` solves the whole motion at once instead. The solution has no gaps, keeps all limits and ends
+with the pelvis within 1e-6 of its goal pose. It is slow: one run took over 9 minutes. `both g1_steps`
+saves it and lets MPC follow it.
 
 The robot is from MuJoCo Menagerie (`examples/assets/unitree_g1`, BSD-3-Clause).
 

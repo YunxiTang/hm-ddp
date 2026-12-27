@@ -3,7 +3,7 @@
     cd hm_ddp/tools/paper && uv run --project ../.. python plot_time.py OUTDIR
 
 The numbers are typed in, not measured here. Ours are those of the paper: the planning times of its
-retargeting table, and the walk without a step schedule. The others are what the cited papers state:
+retargeting table (first group), the flips, and the walk without a step schedule. The others are what the cited papers state:
 DeepMimic (arXiv:1804.02717, "about 2 days on an 8-core machine"), BlinkMimic (arXiv:2611.16422,
 3.4 minutes on one RTX 4090) and Learning to Walk in Minutes (arXiv:2109.11978, "under four minutes"
 on flat and 20 minutes on uneven terrain, one RTX A6000).
@@ -23,6 +23,7 @@ ROWS = {
     "Humanoid performs recorded motions": [
         ("HM-iLQR, 1 clip", "18-core CPU", True, min(CLIPS), max(CLIPS), "16\u2013111 s"),
         ("HM-iLQR, 8 clips in turn", "18-core CPU", True, sum(CLIPS), sum(CLIPS), "7 min"),
+        ("HM-iLQR, 1 flip", "10 CPU threads", True, 4 * MIN, 9 * MIN, "4\u20139 min"),
         ("BlinkMimic, 40 clips", "1 GPU", False, 3.4 * MIN, 3.4 * MIN, "3.4 min"),
         ("DeepMimic, 1 skill", "8-core CPU", False, 2 * DAY, 2 * DAY, "2 days"),
     ],
@@ -35,7 +36,7 @@ ROWS = {
 
 
 def main(out):
-    fig, ax = plt.subplots(figsize=column(2.0))
+    fig, ax = plt.subplots(figsize=column(2.15))
     y, ticks = 0, []
     for title, rows in ROWS.items():
         ax.text(-0.60, y, title, transform=ax.get_yaxis_transform(), va="center", style="italic")
