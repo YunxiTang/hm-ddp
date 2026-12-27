@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HM-iLQR</title>
 <meta name="description" content="HM-iLQR: constrained multiple-shooting iLQR for robots, in Python on MuJoCo. One solver, from a pendulum to a humanoid backflip.">
+<meta name="author" content="Yunxi Tang">
 <meta property="og:title" content="HM-iLQR">
 <meta property="og:description" content="One trajectory optimizer, from a pendulum to a humanoid that flips.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 24C8 6 14 6 16 16' fill='none' stroke='%232878d6' stroke-width='5' stroke-linecap='round'/><path d='M16 16c2 10 8 10 12-8' fill='none' stroke='%23f26b1f' stroke-width='5' stroke-linecap='round'/></svg>">
@@ -41,6 +42,7 @@ nav{display:flex;flex-wrap:wrap;gap:0 28px;align-items:center;padding-block:14px
 nav b{font-size:22px;margin-inline-end:auto}
 nav a{text-decoration:none;padding-block:9px}
 h1{padding-top:clamp(18px,2.4vw,36px)}
+.by{font-size:20px;margin-top:clamp(12px,1.4vw,20px)}
 /* The top of the picture is empty, so the title may reach into it */
 #hero{max-width:2100px;margin:clamp(-110px,-4.6vw,0px) auto 0;aspect-ratio:3;object-fit:cover;position:relative;z-index:-1;-webkit-mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000);mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000)}
 .lead{align-items:start;margin-top:clamp(-40px,-2vw,0px);padding-bottom:clamp(44px,5vw,80px)}
@@ -93,7 +95,7 @@ sup{line-height:0;font-size:.5em;vertical-align:.8em}
 pre{overflow-x:auto;padding:52px 28px 28px;margin:0;font:16px/1.8 ui-monospace,Menlo,Consolas,monospace}
 #copy{position:absolute;top:0;right:0;font-size:16px}#copy:hover{text-decoration:underline;text-underline-offset:3px}
 .code :focus-visible{outline-color:#fff;outline-offset:-4px}
-footer{font-size:16px;color:var(--soft);padding-block:36px}footer .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px clamp(28px,5vw,80px)}
+footer{font-size:16px;color:var(--soft);padding-block:36px}footer .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px clamp(28px,4vw,64px)}
 
 dialog{border:0;padding:0;width:min(1400px,100vw - 24px);max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}
 dialog::backdrop{background:#1b1c1ee6}
@@ -111,6 +113,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <div class="band"><div class="in">
 <nav><b>HM-iLQR</b><a href="#tasks">Tasks</a><a href="#method">Method</a><a href="#start">Quick start</a><a href="https://github.com/YunxiTang/hm-ddp">GitHub</a></nav>
 <h1>One solver, from a pendulum to a humanoid that flips</h1>
+<p class="by"><a href="https://yunxitang.github.io">Yunxi Tang</a>, The Chinese University of Hong Kong</p>
 </div></div>
 <video id="hero" muted loop playsinline autoplay poster="media/hero_frontflip.jpg" src="media/hero_frontflip.mp4#t=1.9" aria-label="Seven Unitree G1 robots in a row show successive moments of one flip"></video>
 <div class="band"><div class="in split lead">
@@ -175,6 +178,7 @@ uv run python -m hm_ddp.examples.both g1_lambada</code></pre><button id="copy">C
 </div></section>
 </main>
 <footer class="band"><div class="in">
+<p>Made by <a href="https://yunxitang.github.io">Yunxi Tang</a>, postdoctoral fellow in robotics at the BMT Lab, Department of Mechanical and Automation Engineering, The Chinese University of Hong Kong. <a href="https://github.com/YunxiTang">GitHub profile</a></p>
 <p>Recorded motions: the data used in this project was obtained from <a href="https://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217. The numbers in the captions are its recordings. The pouring hand follows a human hand from the TACO dataset.</p>
 <p>Simulated with <a href="https://mujoco.org">MuJoCo</a>, rendered with <a href="https://www.blender.org">Blender</a>. Most robot models are from MuJoCo Menagerie.</p>
 </div></footer>
