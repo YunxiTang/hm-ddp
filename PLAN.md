@@ -131,11 +131,22 @@ processors is the likely one.
 Dropped after the benchmark: the cube search on the GPU (the GPU is slower for the hand), and the
 backward pass on the GPU (it is not the bottleneck).
 
-Tried on 27 December 2026 and dropped: Newton 1.9 with hydroelastic contact, for the egg in the Sharpa hand.
-The motion depends less on the time step than with ordinary contacts, but the finite-difference Jacobians
-are worse: they miss the change of the egg's velocity after a change of 1e-4 by 45 to 70 % (MuJoCo on the
-CPU: 3 %), and after one of 1e-2 by 88 to 98 % (55 %). Two stiffnesses were tried, always with contact reduction.
-Worth another look if Newton gets smoother contact gradients.
+Tried on 27 December 2026 and dropped: Newton 1.9 with hydroelastic contact, through its MuJoCo solver.
+
+- With the usual `solimp` (0.95), the many contact points of one surface act like a lock: a foot pressed 0 to
+  1 mm into the floor always gets a force equal to its weight. The first numbers for the egg came from this setting,
+  and from motions made for softer contacts, so they say little about hydroelastic contact.
+- With `solimp` at 0.001 the force of the foot grows by 50 N/mm (63 by hand), but G1 does not stand: the
+  simulation diverges. The same holds for 0.01, 0.05 and 0.2, with stiffnesses of 1e7 and 1e8.
+- On five G1 motions, no setting had G1 standing and better Jacobians than MuJoCo. The settings with 1 to 2 % error
+  were those in which the feet did not carry the weight properly.
+- Newton's ordinary contacts do solve the egg and the cube, but give no better Jacobians on G1. Its other solvers were
+  not tried. Worth another look if hydroelastic contact works with its MuJoCo solver at 10 ms steps.
+
+Found on the way: the fingertips of the planning model are so soft that they sink into the objects by 0.7 to 1.9 mm
+in the median and by 7 to 19 mm at most, on the solutions for the cube, egg, hammer and marker.
+
+- [ ] Stiffer fingertips in the planning model, first on one hand task
 
 ## 5. Smoothed Jacobians
 
