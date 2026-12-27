@@ -75,10 +75,11 @@ def plot(xs, us, dt, filename):
     fig.savefig(filename, dpi=150)
 
 
-def video(model, p, xs, filename):
+def scenery(p, xs):
+    """Obstacles, start, goal and path for the video, which are not in the model."""
     side = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])  # cylinder axis along y
 
-    def scenery(scene, _):
+    def decorate(scene, _):
         for ox, oz, r in OBSTACLES:
             add_geom(scene, mujoco.mjtGeom.mjGEOM_CYLINDER, [r, 0.005, 0], [ox, 0, oz], side, (0.4, 0.42, 0.45, 1))
         for x, rgba in ((p.x0, (0.2, 0.2, 0.2, 1)), (p.xf, (0.1, 0.8, 0.1, 1))):
@@ -86,7 +87,11 @@ def video(model, p, xs, filename):
 
         add_path(scene, np.c_[xs[::8, 0], np.full(len(xs[::8]), 0.05), xs[::8, 1]])
 
-    save_video(model, xs, filename, (3, 0, 1.6), 4.6, 90, 0, decorate=scenery, goal=p.xf)
+    return decorate
+
+
+def video(model, p, xs, filename):
+    save_video(model, xs, filename, (3, 0, 1.6), 4.6, 90, 0, decorate=scenery(p, xs), goal=p.xf)
 
 
 def run(dyn, p, options, *start):

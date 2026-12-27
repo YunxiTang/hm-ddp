@@ -5,13 +5,8 @@ Status: 26 December 2026. The current limitations are listed in
 
 ## Next
 
-1. After restarting the Linux PC, check that `nvidia-smi` works again. Its driver was updated while
-   the PC was running, so CUDA has been unavailable since.
-2. Run the Warp tests on the current solver: `env -u PYTHONPATH uv run --extra warp pytest
-   tests/test_warp.py` in `hm_ddp/`. They last passed on CUDA on 25 December, before the solver changes
-   of section 1.
-3. Then choose from the open items below. The first ones to try: the 20 tries of the cube (section 2),
-   and why some G1 clips fall after a push (section 6).
+`nvidia-smi` works again, and the 9 Warp tests pass on CUDA (26 December 2026). Choose from the open
+items below.
 
 All other tests have run on the solver of commit `6774a70`. Only the three known failures of section 3
 remain.
@@ -25,6 +20,10 @@ remain.
 - [x] Merging phases no longer accepts a motion in which the robot fell
 - [x] A valid walk without a foot schedule for 9 of 10 new seeds (section 1)
 - [x] Five more G1 clips, 13 in all (section 6)
+- [x] G1 backflip, solved from a sketch (`examples/backflip.py`)
+- [x] A solution and an MPC run for each task (`examples/both.py`)
+- [x] Backflip on the usual planning floor: the solve starts from an MPC run on that floor. Stiffening
+      the floor step by step had stopped at 8.3 mm instead of 3 mm; the reason is not known
 
 ## 1. Reliable walking without a foot schedule
 

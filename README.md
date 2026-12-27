@@ -15,6 +15,7 @@
 ## Highlights
 
 - **One solver for every task:** dynamics, torque, joint, obstacle and self-collision limits in one method.
+- **Solves whole motions:** trajectory optimization turns a rough sketch into a G1 backflip.
 - **Runs in real time:** G1 replans its whole body every 20 ms, in about 14 ms on an 18-core Mac.
 - **Recovers from pushes:** while walking, G1 moves its footholds and takes extra steps.
 - **Follows people:** G1 repeats recorded human motions, even dances with steps and kicks, within its own limits.
@@ -28,7 +29,12 @@ cd hm_ddp
 uv sync
 uv run python -m hm_ddp.examples.systems quadruped --video quadruped.mp4
 uv run python -m hm_ddp.examples.retarget lambada --video lambada.mp4
+uv run python -m hm_ddp.examples.both g1_backflip
 ```
+
+The last command saves two results and two videos: `g1_backflip_opt`, the solved trajectory, and
+`g1_backflip_mpc`, MPC following it in simulation. `both --list` shows the other tasks; the three tasks of the
+Sharpa hand only have `_mpc` ([details](hm_ddp/README.md#solution-and-mpc-run-of-each-task)).
 
 ## Tasks
 
@@ -127,6 +133,16 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 </table>
 
 [How it works and results](hm_ddp/README.md#motion-tracking-unitree-g1)
+
+### Backflip: Unitree G1
+
+<table>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_backflip.gif" width="260" alt="Backflip"><br><sub>Backflip, solved from a rough sketch</sub></td>
+  </tr>
+</table>
+
+[How it works and results](hm_ddp/README.md#backflip-unitree-g1)
 
 ## Repository
 

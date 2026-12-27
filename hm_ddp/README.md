@@ -11,11 +11,13 @@ place of their augmented Lagrangian (AL) and relaxed-barrier stages.
 | [Manipulation](#manipulation) | [Model predictive control](#model-predictive-control) |
 | [Quadruped: ANYmal C](#quadruped-anymal-c) | [Layout](#layout) |
 | [Humanoid walking: Unitree G1](#humanoid-walking-unitree-g1) | [Limitations](#limitations) |
-| [Motion tracking: Unitree G1](#motion-tracking-unitree-g1) | [Algorithm in detail](docs/algorithm.md) |
+| [Motion tracking: Unitree G1](#motion-tracking-unitree-g1) | [Solution and MPC run of each task](#solution-and-mpc-run-of-each-task) |
+| [Backflip: Unitree G1](#backflip-unitree-g1) | [Algorithm in detail](docs/algorithm.md) |
 
 In the videos, green is the goal, red arrows are pushes, and the skeleton is the recorded person
 (blue: left side, orange: right side).
-The full videos are in `videos/`.
+The full videos are in `videos/`. [`both`](#solution-and-mpc-run-of-each-task) adds two for each task:
+`TASK_opt.mp4`, the solved trajectory, and `TASK_mpc.mp4`, the MPC run.
 
 ## Setup
 
@@ -581,7 +583,67 @@ without a push, and `chop` twice.
 
 </details>
 
+## Backflip: Unitree G1
+
+<p align="center"><img src="docs/gifs/g1_backflip.gif" width="360" alt="G1 does a backflip"></p>
+
+```sh
+uv run python -m hm_ddp.examples.backflip --video backflip.mp4
+uv run python -m hm_ddp.examples.backflip --rise 3.0  # a faster take-off
+uv run python -m hm_ddp.examples.both g1_backflip  # the solution and an MPC run that follows it
+```
+
+A trajectory optimization over 2.7 s. It starts from a sketch: poses from inverse kinematics for a
+crouch, a push-off, a tuck in ballistic flight and a landing. The sketch breaks the laws of motion, and
+a direct solve from it gets stuck, so there are three stages:
+
+1. The solver gets helper forces on the pelvis and looser torque limits, and both fade out over 13
+   short solves. The force of the floor builds up over 2 cm from almost nothing.
+2. It solves without help, with the contact pattern kept as in the ANYmal walk above.
+3. MPC follows this flip on the planning floor of the other G1 examples (3 mm). That run has no gaps, and a
+   solve of the whole motion starts from it. Both are repeated once, which lowers the cost.
+
+- G1 turns 360 degrees, is in the air for 0.6 s, lands on its feet and stands still. There are no gaps,
+  and torques (35 N m at the ankles and the lower waist, as Unitree gives them), joint angles, joint
+  speeds and the distances between the limbs keep their limits. It takes about 4 minutes with 10 threads.
+- Sketches with a take-off at 2.7, 2.8 (the default), 2.9 and 3.0 m/s all lead to a valid flip. With 2.6 m/s
+  it fails: the helper forces do not fade out.
+- As with the motion tracking clips, the strict stopping test is not met: the flip is valid, but a
+  cheaper one may exist. Its cost is 0.33, and 0.11 on the more gradual floor.
+- The feet sink in by 1 mm in the median and by 35 mm for a moment at the landing.
+- The torques alone repeat the motion exactly only in the solver's own simulation. Plain `mj_step`
+  starts its contact solver differently, and the tiny differences grow during the flip. With the
+  feedback gains of the solution it stays within 2e-4.
+- As an extra, MPC follows the solution on the stiff floor of the simulated robot and lands, with
+  assumed planning times of 20 and of 30 ms. Its joints are up to 0.84 rad off on the way.
+  It was not tested with pushes or model errors.
+
 # Reference
+
+## Solution and MPC run of each task
+
+```sh
+uv run python -m hm_ddp.examples.both --list
+uv run python -m hm_ddp.examples.both acrobot g1_squat
+```
+
+`both` solves a task, lets MPC execute the solution in a finer simulation, and saves both:
+`results/TASK_opt.npz` and `videos/TASK_opt.mp4` for the solved trajectory, and the same with `_mpc`
+for the execution. The files hold the states, the controls, the time step and, where the solver returns
+them, the feedback gains.
+
+- All 27 solutions have been checked apart from the solver: every step follows from the one before
+  (within 5e-9), and all limits hold (within 4e-7).
+- MPC completes all 27. The simulation assumes 30 ms of planning time, whatever it really takes. With that,
+  `g1_reach_down` falls, so its run is with `--latency 0.02`; it also falls with 40 ms.
+- The small systems and ANYmal go on for 1 s after the end, to show that they stay there.
+- The solutions of the motion tracking clips start from an MPC run, see `plan` in `retarget.py`.
+  Their `_opt` videos show the recorded person (CMU) next to G1.
+- The hand tasks (`sharpa_pour`, `sharpa_hammer`, `sharpa_cube`) only have `_mpc`: they run in closed loop,
+  with a search and HM-DDP over short windows. A solve of the whole cup motion, started from the closed-loop
+  run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
+  from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost. The hammer and
+  the cube were not tried.
 
 ## Method
 
@@ -708,7 +770,7 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
 | `riccati.py` | Backward pass and linear rollout, compiled with Numba |
 | `solver.py` | `HMDDP`, `Options`, `Result`, and restarts after getting stuck |
 | `mpc.py` | `MPC` |
-| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, repeating a human hand, sensor noise and model errors, video output |
+| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, the G1 backflip, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, repeating a human hand, sensor noise and model errors, video output; `both.py` saves the solution and the MPC run of each task |
 | `tools/blender/` | Blender (Cycles) snapshot renders of the examples ([README](tools/blender/README.md)) |
 | `tools/benchmark_gpu.py` | Times the parts of the solver on a GPU |
 | `tools/paper/` | Data and plots for the paper: each `*_data.py` runs examples and saves them, the matching `plot_*.py` draws the figures |

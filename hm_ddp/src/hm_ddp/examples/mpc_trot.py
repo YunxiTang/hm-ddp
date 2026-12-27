@@ -35,7 +35,7 @@ def simulate(controller, plant, p, every=2, delay=True, pushes=(), extra_steps=6
     once per step of ``plant``. The returned states are the true ones.
     ``pushes`` holds (step, impulse): a change of trunk momentum in N s, world frame.
     A controller with a method ``finished(t)`` can end the simulation early.
-    ``limit`` is the torque limit and ``fallen`` the trunk height that counts as a fall.
+    ``limit`` is the torque limit and ``fallen`` the trunk height that counts as a fall (None: nothing does).
     Returns states and controls at the planning step, planning times, and whether the
     trunk stayed up.
     """
@@ -87,7 +87,7 @@ def simulate(controller, plant, p, every=2, delay=True, pushes=(), extra_steps=6
             x = sensor(np.r_[d.qpos, d.qvel])
         states.append(np.r_[d.qpos, d.qvel])
         controls.append(d.ctrl.copy())
-        if d.qpos[2] < fallen:
+        if fallen is not None and d.qpos[2] < fallen:
             return np.array(states), np.array(controls), np.array(times), False
     return np.array(states), np.array(controls), np.array(times), True
 

@@ -45,6 +45,11 @@ def g1(soft=True, timestep=0.01):
     replaces the dry friction of the joints, and only the feet have contacts. In the
     other model, the simulated robot, the legs and forearms can also hit each other.
     """
+    return g1_spec(soft, timestep).compile()
+
+
+def g1_spec(soft=True, timestep=0.01):
+    """The model of ``g1`` before it is compiled, to change or add parts."""
     spec = mujoco.MjSpec.from_file(str(G1))
     spec.option.timestep = timestep
     spec.option.cone, spec.option.impratio = mujoco.mjtCone.mjCONE_PYRAMIDAL, 10
@@ -75,7 +80,7 @@ def g1(soft=True, timestep=0.01):
     spec.worldbody.add_light(pos=[0, -2, 4], dir=[0, 0.4, -1], diffuse=[0.5] * 3)
     spec.add_texture(type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, width=64, height=384,
                      builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT, rgb1=[.95, .97, 1], rgb2=[.6, .72, .85])
-    return spec.compile()
+    return spec
 
 
 def limb_distances(model, hips=False):
