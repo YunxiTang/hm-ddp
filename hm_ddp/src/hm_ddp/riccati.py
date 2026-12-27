@@ -1,4 +1,4 @@
-"""Sequential parts of a DDP iteration, compiled with Numba.
+"""Sequential parts of an iLQR iteration, compiled with Numba.
 
 Compiling the loop over time avoids NumPy call overhead, which matters for small
 systems. The matrix products use BLAS (through SciPy), which matters for large ones.

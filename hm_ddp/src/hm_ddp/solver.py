@@ -1,4 +1,4 @@
-"""Multiple-shooting DDP (Gauss-Newton / iLQR derivatives) with constraints.
+"""Multiple-shooting iLQR (Gauss-Newton DDP) with constraints.
 
 One loop handles everything: minimize the objective plus a single augmented
 barrier penalty (see ``penalty.py``), update the multipliers, and shrink ``tau``.
@@ -191,7 +191,7 @@ class HMDDP:
         """Linear and quadratic terms (p . g, g' V g) of the gaps at the phase starts."""
         return (g * p).sum((-1, -2)), (g * (V @ g[..., None])[..., 0]).sum((-1, -2))
 
-    # ---- DDP ------------------------------------------------------------
+    # ---- iLQR -----------------------------------------------------------
     def _minimize(self, xs, us, gaps, AB, pen, tol):
         """Minimize the penalized objective subject to the dynamics.
 

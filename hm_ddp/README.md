@@ -1,6 +1,6 @@
-# hm-ddp
+# HM-iLQR
 
-**Constrained multiple-shooting DDP and MPC on MuJoCo dynamics.** A Python rewrite of the MATLAB
+**Constrained multiple-shooting iLQR and MPC on MuJoCo dynamics.** A Python rewrite of the MATLAB
 solvers that used to be in `ddp/` (see the git history), with one penalty and one outer loop in
 place of their augmented Lagrangian (AL) and relaxed-barrier stages.
 
@@ -157,22 +157,22 @@ turns a 57 mm, 90 g magic cube by 90 degrees and holds it in the target pose, sh
 cube. Only the target is given, not which finger touches the cube when. The controls are joint
 targets for the model's own position controllers. The code is in `examples/inhand.py`.
 
-DDP alone gets stuck after about 10 degrees: the fingers have to let go and grip again, and each
+iLQR alone gets stuck after about 10 degrees: the fingers have to let go and grip again, and each
 such step first looks worse. So the work is shared:
 
 1. **Search.** Every 50 ms, 512 random finger motions are simulated for 0.5 s from the current
    state, and the best one is carried out.
-2. **Placement.** Within 10 degrees and 15 mm of the target, HM-DDP plans how the fingers move the
+2. **Placement.** Within 10 degrees and 15 mm of the target, HM-iLQR plans how the fingers move the
    held cube to the exact pose, every 0.1 s for 2 s.
 
 Before a motion is carried out, the best candidates are simulated at a finer time step with less,
-normal and more friction. In the placement, HM-DDP's plans compete with a searched motion there.
+normal and more friction. In the placement, HM-iLQR's plans compete with a searched motion there.
 From the same 9 states near the target:
 
 | Placement by | Average error at the end | At the target (5 degrees, 10 mm) |
 | --- | --- | --- |
-| HM-DDP and search | 2.3 degrees, 4.1 mm | 9 of 9 |
-| HM-DDP | 3.3 degrees, 4.1 mm | 7 of 9 |
+| HM-iLQR and search | 2.3 degrees, 4.1 mm | 9 of 9 |
+| HM-iLQR | 3.3 degrees, 4.1 mm | 7 of 9 |
 | search | 4.3 degrees, 6.4 mm | 8 of 9 |
 | fingers kept still | 7.1 degrees, 9.7 mm | 1 of 9 |
 
@@ -246,12 +246,12 @@ axis moves by 75 degrees. The code is in `examples/hand_tasks.py`.
 Unlike the tasks above, each of these has a solution of the whole motion:
 
 1. **Search.** As for the cube, but in the planning model itself, so that the motion has no gaps.
-2. **Solve.** HM-DDP optimizes the last 0.5 s of it, then the last 1 s, and so on up to the whole motion, and
+2. **Solve.** HM-iLQR optimizes the last 0.5 s of it, then the last 1 s, and so on up to the whole motion, and
    starts over until the cost settles. Each solve starts at a state of the motion and has one phase, so the
    result is always one simulation from start to end. Solving the whole motion at once hardly helped: a small
    change early on makes the fingers miss a grip later.
 3. **Follow.** A finer simulation of the hand carries out the solution, and a search over small finger
-   corrections brings the object back to it every 50 ms. This is the `_mpc` result. It is not HM-DDP's `MPC`.
+   corrections brings the object back to it every 50 ms. This is the `_mpc` result. It is not HM-iLQR's `MPC`.
 
 | Task | Length | Cost, searched and solved | End of the solution, from the target | Follow runs at the target |
 | --- | --- | --- | --- | --- |
@@ -264,7 +264,7 @@ Unlike the tasks above, each of these has a solution of the whole motion:
 <details>
 <summary><b>How reliable it is, and what it leaves out</b></summary>
 
-- When the fingers let go and grip comes from the search, and HM-DDP mostly keeps it. The solutions are local
+- When the fingers let go and grip comes from the search, and HM-iLQR mostly keeps it. The solutions are local
   improvements of the searched motion, and those of the phone and the marker stay very close to it.
 - At the target means within 8 degrees and 12 mm for the last 0.5 s, 10 degrees and 15 mm for the phone, and
   10 mm for the balls. That is looser than the 5 degrees and 10 mm of the cube.
@@ -299,19 +299,19 @@ The recording cannot be copied as it is: fingers pass through the cup. There are
 2. **Guess.** The fit becomes joint targets. The fingers close a little further where they hold the
    cup, since a hand that only touches it cannot lift it.
 3. **Track.** Every 50 ms, a search simulates 512 random corrections of the next 0.5 s and checks the
-   best with less and more friction. HM-DDP then takes 4 steps from the winner. Its plan is used if
+   best with less and more friction. HM-iLQR then takes 4 steps from the winner. Its plan is used if
    it is better over the three frictions together.
 
-HM-DDP improved 71 to 83 % of the plans. The table gives the mean distance and angle of the cup from
+HM-iLQR improved 71 to 83 % of the plans. The table gives the mean distance and angle of the cup from
 the recorded one, with the same seed:
 
-| Simulated world | Search alone | Search and HM-DDP |
+| Simulated world | Search alone | Search and HM-iLQR |
 |---|---|---|
 | as planned | 12.7 mm, 6.3° | 2.3 mm, 1.0° |
 | friction x 0.8 | 12.9 mm, 7.3° | 11.2 mm, 3.9° |
 | friction x 1.25 | 7.1 mm, 5.4° | 4.8 mm, 2.4° |
 
-The video shows the first run with HM-DDP. At its worst moment the cup is 16 mm and 5° from the
+The video shows the first run with HM-iLQR. At its worst moment the cup is 16 mm and 5° from the
 recorded one, and at the end 2 mm and 2°. By the distance that DexRetargetBench uses, that of the
 cup's surface, it is 2.4 mm off on average and 16 mm at most; the benchmark allows 25 and 50 mm.
 This is not a benchmark score, since the left hand and the bowl are left out.
@@ -319,20 +319,20 @@ This is not a benchmark score, since the left hand and the bowl are left out.
 <details>
 <summary><b>How reliable it is, and what it leaves out</b></summary>
 
-- With HM-DDP, only the three runs in the table were made. The search alone was run 12 times, with up
+- With HM-iLQR, only the three runs in the table were made. The search alone was run 12 times, with up
   to three seeds and also with a cup 20 % lighter and 30 % heavier. In all 15 runs the cup stayed
   within 31 mm and 26 degrees of the recorded one.
 - It can fail. A prototype of the same method dropped the 30 % heavier cup with seed 2, and lost it
-  with HM-DDP as well. That case was not repeated with this code.
+  with HM-iLQR as well. That case was not repeated with this code.
 - These are not benchmark scores. The left hand and the bowl of the recording are left out, and only
   this one recording was tried. The limits of the benchmark are 50 mm and 30 degrees at every frame,
   and 25 mm and 15 degrees on average, for the mean distance of the cup's surface. The program prints
   that distance too, but the table and the 31 mm above are for the position of the cup. In five runs of the
   prototype, the surface distance was 0.4 to 2.1 mm larger on average.
-- HM-DDP alone did not work. One plan for the whole motion follows the cup, but in most simulated
+- HM-iLQR alone did not work. One plan for the whole motion follows the cup, but in most simulated
   worlds the hand loses the cup when the plan is replayed.
 - It is not real time: 3 minutes to fit, then 3 minutes to track with the search alone and 8 to 11
-  with HM-DDP, on 16 threads of a busy computer.
+  with HM-iLQR, on 16 threads of a busy computer.
 - The state of the cup is known exactly, and its mass is a nominal value.
 
 </details>
@@ -394,7 +394,7 @@ uv run python -m hm_ddp.examples.quadruped_walk --seeds 50 --tries 5  # further 
 
 Here nobody says which feet step or when. A random search simulates random steps and joint
 motions, 1,024 at a time, and follows the best. The step times and footholds of that walk
-become the reference for HM-DDP, which solves for the whole 5.5 s twice: first freely, and then
+become the reference for HM-iLQR, which solves for the whole 5.5 s twice: first freely, and then
 with the contact pattern of that motion kept. Touchdowns and lift-offs that block it are moved by a
 step. MuJoCo switches a contact force on at once, and
 without the second solve the solver gets stuck on such a switch (section 11 of
@@ -762,7 +762,7 @@ them, the feedback gains.
 - Five hand tasks have both, but a search follows the solution instead of `MPC`, see
   [above](#five-more-objects-solved-as-one-motion).
 - The other three (`sharpa_pour`, `sharpa_hammer`, `sharpa_cube`) only have `_mpc`: they run in closed loop,
-  with a search and HM-DDP over short windows. A solve of the whole cup motion, started from the closed-loop
+  with a search and HM-iLQR over short windows. A solve of the whole cup motion, started from the closed-loop
   run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
   from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost. The hammer and
   the cube were not tried.
@@ -770,7 +770,7 @@ them, the feedback gains.
 ## Method
 
 Each outer iteration minimizes the cost plus an *augmented barrier* penalty with
-multiple-shooting DDP, updates the multipliers, and shrinks `tau`. The penalty is
+multiple-shooting iLQR, updates the multipliers, and shrinks `tau`. The penalty is
 a relaxed log barrier shifted and scaled by the multipliers, so it is also an
 augmented Lagrangian. See `src/hm_ddp/penalty.py` for the formula, and
 [docs/algorithm.md](docs/algorithm.md) for a full description of the algorithm.
@@ -805,7 +805,7 @@ penalty instead of clamping, and terminal equalities are enforced.
 ## Model predictive control
 
 `MPC` (`mpc.py`) follows the reference of a long problem by solving a short window from
-the measured state, again and again. Each plan takes one DDP iteration from the previous
+the measured state, again and again. Each plan takes one iLQR iteration from the previous
 plan, with one phase per time step; the difference between the measured and the planned
 state is just a gap that the step closes.
 

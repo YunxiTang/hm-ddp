@@ -101,7 +101,7 @@ def test_diverged_rows_are_nan_not_reset(dyn, batch, tmp_path, monkeypatch):
 
 
 def test_backward_matches_dense_kkt():
-    """The DDP step must solve the equality-constrained QP it is derived from."""
+    """The iLQR step must solve the equality-constrained QP it is derived from."""
     rng = np.random.default_rng(1)
     N, nx, nu = 5, 3, 2
     A, B = rng.normal(size=(N, nx, nx)), rng.normal(size=(N, nx, nu))

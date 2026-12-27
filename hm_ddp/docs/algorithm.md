@@ -1,7 +1,7 @@
-# The hm_ddp algorithm
+# The HM-iLQR algorithm
 
 `hm_ddp` solves constrained trajectory optimization problems with **multiple-shooting
-DDP** (iLQR derivatives) on batched MuJoCo dynamics. Constraints are handled by a single
+iLQR** on batched MuJoCo dynamics. Constraints are handled by a single
 **augmented barrier** penalty inside one outer loop. This page summarizes the method as
 implemented in `src/hm_ddp/`; the file for each part is given in its heading.
 
@@ -10,7 +10,7 @@ implemented in `src/hm_ddp/`; the file for each part is given in its heading.
 - [3. Dynamics and derivatives](#3-dynamics-and-derivatives-dynamicspy)
 - [4. The augmented barrier](#4-the-augmented-barrier-penaltypy)
 - [5. Outer loop](#5-outer-loop-solverpysolve)
-- [6. Inner loop: multiple-shooting DDP](#6-inner-loop-multiple-shooting-ddp-solverpy_minimize)
+- [6. Inner loop: multiple-shooting iLQR](#6-inner-loop-multiple-shooting-ilqr-solverpy_minimize)
 - [7. Merging the phases](#7-merging-the-phases-solverpy_merge)
 - [8. Tolerances and float32](#8-tolerances-and-float32)
 - [9. Model predictive control](#9-model-predictive-control-mpcpy)
@@ -75,7 +75,7 @@ The solver only needs two batched operations on a backend:
 batch row, float32).
 
 Second derivatives of the dynamics and of the constraints are never used: this is
-iLQR / Gauss-Newton DDP.
+iLQR, or Gauss-Newton DDP.
 
 ### Smoothed Jacobians (`smoothing.py`, optional)
 
@@ -160,7 +160,7 @@ initialize: simulate each phase open loop from the guessed phase starts
             (the first phase starts at x0); λ = 1, λ_eq = 0, τ = τ0
 for i = 1 .. max_outer:
     tol = max(tol_min, min(tol_early, tol_early · τ / τ0))   # inner tolerance tightens with τ
-    (x, u) = inner DDP solve of 𝒥 with λ, τ fixed           # section 6
+    (x, u) = inner iLQR solve of 𝒥 with λ, τ fixed           # section 6
     if the inner solve stalled and merging is on: merge phases, solve again   # section 7
     update λ, λ_eq                                          # section 4
     viol = max(c, 0), term = |h(x_N)|, comp = max |λ c|
@@ -187,7 +187,7 @@ The returned `Result.penalty` holds $\lambda$, $\lambda_{\mathrm{eq}}$ and $\tau
 solve can continue from it, e.g. to polish a float32 (Warp) solution with float64 CPU
 MuJoCo.
 
-## 6. Inner loop: multiple-shooting DDP (`solver.py`, `_minimize`)
+## 6. Inner loop: multiple-shooting iLQR (`solver.py`, `_minimize`)
 
 ### Phases and gaps
 
@@ -374,7 +374,7 @@ from the measured state, again and again:
 
 - **One phase per time step** (the default). The difference between the measured state and
   the planned one is then just a gap, which the next step closes.
-- **One DDP iteration** per plan (`max_outer = 1`, `max_inner = iterations = 1`) with only
+- **One iLQR iteration** per plan (`max_outer = 1`, `max_inner = iterations = 1`) with only
   4 step sizes ($1$ to $\tfrac18$). If none helps, the shifted plan is kept, which bounds
   the planning time.
 - **Warm start:** the previous plan, shifted in time; nodes past its end come from the

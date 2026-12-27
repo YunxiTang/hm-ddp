@@ -5,7 +5,7 @@
 The hand itself stays where it is, so the fingers have to pass the handle through the fist
 without dropping the hammer. Only the target pose of the hammer is given. The methods are those of
 ``inhand.py``: a search over random finger motions until the hammer is near the target, then
-HM-DDP for the exact pose.
+HM-iLQR for the exact pose.
 
 The hammer is object 139 of the TACO dataset (``assets/taco``), the tool of one of the tasks of
 DexRetargetBench, with the nominal mass of that benchmark.

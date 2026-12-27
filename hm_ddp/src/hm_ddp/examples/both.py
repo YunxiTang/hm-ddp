@@ -4,7 +4,7 @@
     uv run python -m hm_ddp.examples.both --list
 
 For each task there are two results and two videos: ``results/TASK_opt.npz`` and
-``videos/TASK_opt.mp4`` with the trajectory that HM-DDP solved, and the same with ``_mpc`` for the
+``videos/TASK_opt.mp4`` with the trajectory that HM-iLQR solved, and the same with ``_mpc`` for the
 simulated robot that follows it with MPC. The files hold the states ``xs``, the controls ``us``,
 the time step ``dt`` and, for a solution, the feedback gains ``K`` if there are any. The Sharpa hand
 follows its solutions with a search over small corrections instead (``hand_tasks.follow``), and three of its
@@ -199,7 +199,7 @@ def cube(threads, video):
     return r.xs, r.us, inhand.DT, r.success
 
 
-# Only a closed loop of search and HM-DDP over short windows: there is no solution of the whole motion
+# Only a closed loop of search and HM-iLQR over short windows: there is no solution of the whole motion
 CLOSED_LOOP = {"sharpa_pour": cup, "sharpa_hammer": grip, "sharpa_cube": cube}
 
 

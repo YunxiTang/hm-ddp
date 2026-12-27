@@ -12,7 +12,7 @@ fingertips follow the human's as far as possible while no part of the hand enter
 the hand itself. ``guess`` turns that sketch into controls: the wrist target leads the sketch by what
 the servo lags, and the fingers close a little further where they hold the cup. ``Tracker`` follows the
 demo in closed loop: every 50 ms it tries random corrections of the next half second in simulation,
-checks the best under other friction, and lets HM-DDP improve the winner.
+checks the best under other friction, and lets HM-iLQR improve the winner.
 """
 
 import argparse
@@ -368,7 +368,7 @@ class Tracker:
     knot every 0.1 s. Every ``every`` controls, ``samples`` corrections of the next ``horizon`` are
     simulated from the current state and scored with the tracking cost, twice, the second time closer to
     the best. The best ``finalists`` are simulated again with less and more friction, and the one with
-    the lowest total cost wins. HM-DDP then takes ``polish`` steps from the winner over the same window,
+    the lowest total cost wins. HM-iLQR then takes ``polish`` steps from the winner over the same window,
     and its plan replaces the winner if the three frictions together find it better.
     """
 
@@ -388,7 +388,7 @@ class Tracker:
         self.spread[:6, 22:] = np.eye(6)
         self.spread[6:, :22] = flexion()
         self.delta = np.zeros((self.knots, 11))
-        self.improved = []  # for each plan, the cost before and after HM-DDP
+        self.improved = []  # for each plan, the cost before and after HM-iLQR
 
     def controls(self, delta, i):
         """(B, H, nu) controls of the corrections (B, knots, 11) from step i."""
@@ -411,7 +411,7 @@ class Tracker:
         return sum(self.cost(self.rollout(x, U, model), U, i) for model in (None, *self.frictions))
 
     def refine(self, x, us, i):
-        """A few HM-DDP steps on the plan, one phase over the window."""
+        """A few HM-iLQR steps on the plan, one phase over the window."""
         nodes = np.minimum(i + np.arange(self.H + 1), self.N)
         ndx, nu = self.space.ndx, NH
         p = Problem(x, self.s.ref[nodes], self.H, Q=np.diag(WEIGHTS), R=np.diag(CONTROL), Qf=DT * np.diag(WEIGHTS),
@@ -505,7 +505,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--friction", type=float, default=1.0, help="of the simulated world, times the planner's")
     parser.add_argument("--mass", type=float, default=1.0, help="of the simulated cup, times the planner's")
-    parser.add_argument("--polish", type=int, default=4, help="HM-DDP steps on each plan; 0 for the search alone")
+    parser.add_argument("--polish", type=int, default=4, help="HM-iLQR steps on each plan; 0 for the search alone")
     parser.add_argument("--sketch", help="keep the fitted sketch in this file, and use it if it is there")
     parser.add_argument("--threads", type=int)
     parser.add_argument("--video")
@@ -523,7 +523,7 @@ def main():
     print(f"{describe(sketch, xs)}; {time.perf_counter() - t0:.0f} s for {len(sketch.guess) * DT:.1f} s of motion")
     if tracker.improved:
         c = np.array(tracker.improved)
-        print(f"HM-DDP improved {int((c[:, 1] < c[:, 0]).sum())} of {len(c)} plans")
+        print(f"HM-iLQR improved {int((c[:, 1] < c[:, 0]).sum())} of {len(c)} plans")
     if args.video:
         save(xs, args.video)
         print(f"saved {args.video}")

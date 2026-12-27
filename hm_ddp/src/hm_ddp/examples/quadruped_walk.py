@@ -3,7 +3,7 @@
 1. ``search``: at every 40 ms, simulate random joint motions and random steps for 0.4 s, and
    follow the best one. This finds a walk, but with sliding feet and jerky motion.
 2. ``sketch``: read the step times and footholds off that walk. A foot that was dragged gets extra steps.
-3. ``refine``: HM-DDP solves for the whole motion, first freely and then with the contacts of
+3. ``refine``: HM-iLQR solves for the whole motion, first freely and then with the contacts of
    that motion kept, which is what lets it converge.
 
 Some seeds fail. With several ``--seeds``, the valid walk that slides least is kept. If none of

@@ -5,9 +5,9 @@
 Only the target pose is given. Two methods share the work:
 
 1. Search. The fingers have to let go and grip again, and every such step first looks
-   worse, so DDP alone gets stuck after about 10 degrees. Random finger motions are
+   worse, so iLQR alone gets stuck after about 10 degrees. Random finger motions are
    simulated from the current state instead, and the best one is carried out for a moment.
-2. Placement. Once the cube is near the target, HM-DDP plans how the fingers that hold it
+2. Placement. Once the cube is near the target, HM-iLQR plans how the fingers that hold it
    move it to the exact pose.
 
 Before the hand carries out a motion, the best candidates are simulated again at a finer
@@ -147,7 +147,7 @@ class Settings:
 
 
 class Hand:
-    """Plans for the hand: search, HM-DDP and the comparison of candidates.
+    """Plans for the hand: search, HM-iLQR and the comparison of candidates.
 
     ``build(timestep, friction)`` makes the model of the hand with its object, a free body after
     the joints of the hand. ``rest`` are the joint targets of the grasp.
@@ -209,8 +209,8 @@ class Hand:
         return motions[best[self.compare(x, motions[best], cost)]]
 
     def place(self, x, us, steps=30):
-        """The best of three HM-DDP plans that move the held object to the target, the last motion,
-        a search and keeping still. Also returns whether it is one of HM-DDP's."""
+        """The best of three HM-iLQR plans that move the held object to the target, the last motion,
+        a search and keeping still. Also returns whether it is one of HM-iLQR's."""
         now = us[0]
         goal = np.r_[x[:JOINTS], self.goal.pos, self.goal.rot.as_quat(scalar_first=True), np.zeros(28)]
         weights = np.r_[[0] * 22, [1e4] * 3, [50] * 3, [0.02] * 22, [0.05] * 6]
@@ -245,7 +245,7 @@ class Run:
     us: np.ndarray  # joint targets
     goal: Goal
     start: int | None  # step at which the final placement started
-    placed: int  # how many plans of HM-DDP were carried out
+    placed: int  # how many plans of HM-iLQR were carried out
     seconds: float  # of planning
 
     @property

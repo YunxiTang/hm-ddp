@@ -1,4 +1,4 @@
-# Plan: fixing the limitations of HM-DDP
+# Plan: fixing the limitations of HM-iLQR
 
 Status: 26 December 2026. The current limitations are listed in
 [hm_ddp/README.md](hm_ddp/README.md#limitations).
@@ -90,7 +90,7 @@ Goal: at least 7 of 10 new seeds give a valid walk, with at most 50 cm of slidin
       gains 4 and loses 2, two rounds gain 5 and lose 3. It stays off. `back` works in 1 of 12.
 - [ ] Find another way to 16 of 20. `back` needs it most.
 
-- [x] Five more objects (`hand_tasks.py`), each solved as one motion: search in the planning model, then HM-DDP
+- [x] Five more objects (`hand_tasks.py`), each solved as one motion: search in the planning model, then HM-iLQR
       from the end backwards. The phone and the marker gain little (0.3 and 3 %).
 - [ ] Try the same on the cube and the hammer, which have no solution of the whole motion yet
 

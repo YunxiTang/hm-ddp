@@ -1,7 +1,7 @@
 [project]
 name = "hm-ddp"
 version = "0.1.0"
-description = "Hybrid multiple-shooting DDP on MuJoCo dynamics"
+description = "Hybrid multiple-shooting iLQR on MuJoCo dynamics"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["mujoco>=3.3", "numba>=0.61", "numpy>=2", "scipy"]

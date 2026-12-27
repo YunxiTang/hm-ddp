@@ -1,8 +1,8 @@
-<h1 align="center">HM-DDP</h1>
+<h1 align="center">HM-iLQR</h1>
 
 <p align="center">
   Trajectory optimization and model predictive control for robots, from a pendulum to a humanoid.<br>
-  One constrained multiple-shooting DDP solver, in Python on MuJoCo.
+  One constrained multiple-shooting iLQR solver, in Python on MuJoCo.
 </p>
 
 <p align="center">

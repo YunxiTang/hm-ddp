@@ -4,7 +4,7 @@
 
 hammer.npz: the grip moved 60 mm towards the head (new seeds after failures), with its errors.
 cup.npz: the sketch fitted to the recording, and the simulated motion under the feedback
-tracker, once with the search alone and once with HM-DDP improving its plans (seed 0).
+tracker, once with the search alone and once with HM-iLQR improving its plans (seed 0).
 """
 
 import sys

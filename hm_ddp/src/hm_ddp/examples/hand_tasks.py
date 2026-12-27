@@ -10,7 +10,7 @@
 Only the goal is given. ``explore`` finds how the fingers let go and grip again: every 50 ms it
 simulates many random finger motions for the next half second and carries out the start of the
 best one. In the planning model itself this gives a motion without gaps. ``solve`` then lets
-HM-DDP optimize the motion from there, from its end backwards until it covers all of it, in one
+HM-iLQR optimize the motion from there, from its end backwards until it covers all of it, in one
 phase, so that no gaps can appear. When the fingers grip mostly stays as the search found it.
 ``follow`` lets a finer simulation of the hand carry out the solution.
 """
@@ -123,7 +123,7 @@ class Task:
         return f"{angle:.1f} deg and {1000 * distance:.1f} mm from the target"
 
     def reference(self, xs):
-        """The target, for HM-DDP, and the weights of the object's 6 coordinates on the way and at the end."""
+        """The target, for HM-iLQR, and the weights of the object's 6 coordinates on the way and at the end."""
         rot = Rotation.from_rotvec(self.missing(xs[-1])) * self.now(xs[-1])
         weights = np.r_[[self.position] * 3, [self.rotation] * 3]
         return np.tile(np.r_[self.pos, rot.as_quat(scalar_first=True)], (len(xs), 1)), weights, np.r_[[1e4] * 3, [50] * 3]
@@ -259,7 +259,7 @@ def explore(task, seed=0, threads=None, samples=512, spread=0.6):
         tries = np.clip(us + shape @ knots, low, high)
         tries[1] = rest
         us = tries[np.argmin(cost(pool(model, x, tries)[0], tries))]
-        steps = rollout(dyn, x, us[:EVERY])  # exactly the steps of HM-DDP
+        steps = rollout(dyn, x, us[:EVERY])  # exactly the steps of HM-iLQR
         x = steps[-1]
         xs.extend(steps[1:])
         sent.extend(us[:EVERY])
@@ -287,7 +287,7 @@ def problem(task, model, xs):
 
 
 def improve(task, motion, threads=None, sweeps=30, minutes=8.0, verbose=False):
-    """HM-DDP on the whole motion, from its end backwards.
+    """HM-iLQR on the whole motion, from its end backwards.
 
     A sweep solves the last ``PART`` steps, then the last 2 ``PART`` and so on up to the whole motion.
     Far from the end, a small change early on makes the fingers miss a grip later, and the line
@@ -332,7 +332,7 @@ def rollout(dyn, x, us):
 
 
 def solve(name, threads=None, tries=8, verbose=False, **options):
-    """One motion that HM-DDP optimized as a whole: (task, motion). A failed search gets a new seed."""
+    """One motion that HM-iLQR optimized as a whole: (task, motion). A failed search gets a new seed."""
     for seed in range(tries):
         task = TASKS[name]()
         start = explore(task, seed, threads)

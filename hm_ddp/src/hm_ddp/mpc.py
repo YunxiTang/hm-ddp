@@ -14,7 +14,7 @@ class MPC:
 
     ``problem.xf`` must be a trajectory; after its end the last state is repeated.
     Each plan starts from the previous one, shifted in time, and takes only
-    ``iterations`` DDP steps. If even 1/8 of a step does not help, the shifted plan is
+    ``iterations`` iLQR steps. If even 1/8 of a step does not help, the shifted plan is
     kept, which bounds the planning time. The guess does not have to start at the measured state:
     the difference is a gap at the first node, which the step closes. The terminal
     equality of the long problem is dropped, and ``Qf`` is applied to the end of the
