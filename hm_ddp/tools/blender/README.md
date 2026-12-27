@@ -59,3 +59,16 @@ Notes:
   the clip apart). The poses are spread sideways (`SPREAD`) because the
   robot stays in place.
 - Strobe frames per system are set in `STROBE` in `export_scenes.py`.
+
+## Videos for the website
+
+`sh tools/site_media.sh SCENES` renders the media of `../docs` in the same style, from the files in `results/`,
+without solving again. It needs Blender or, with `BPY=/path/to/python`, the `bpy` package (tested with 5.0).
+
+| Script | Purpose |
+| --- | --- |
+| `export_videos.py` | Every drawn geom in each frame of a run, with the recorded person, targets and camera; `hero_<flip>` is a row of G1s that play one flip, 0.14 s apart |
+| `export_iterates.py` | Iterates of one solve of the planar quadrotor with 8 phases, for the figure of the closing gaps |
+| `render_videos.py` | Renders the frames and writes an mp4 and a picture for each run |
+
+If the iterates change, copy the numbers of `iterates.json` to `STEPS` in `docs/index.html`.
