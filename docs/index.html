@@ -14,81 +14,95 @@
 @font-face{font-family:"Libertinus Sans";src:url(fonts/libertinus-sans-700.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:"Libertinus Sans";src:url(fonts/libertinus-sans-italic.woff2) format("woff2");font-style:italic;font-display:swap}
 /* The renders have a white ground, so the page is white in both themes */
-:root{color-scheme:light;--ink:#1b1c1e;--soft:#5d6166;--line:#dcdde0;--blue:#1f67bd;--orange:#f26b1f;--gray:#f1f1f2}
+:root{color-scheme:light;--ink:#1b1c1e;--soft:#565a5f;--line:#d3d5d8;--blue:#1f67bd;--orange:#f26b1f;--gray:#e9eaec;--gap:clamp(56px,7.5vw,120px)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:76px;scroll-behavior:smooth}
+html{scroll-padding-top:84px;scroll-behavior:smooth}
 body{margin:0;background:#fff;color:var(--ink);font:18px/1.5 "Libertinus Sans",Optima,Candara,"Segoe UI",sans-serif;overflow-x:clip}
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{color:var(--blue)}
-h1,h2,h3{font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
-h1{font-size:clamp(36px,5vw,60px);letter-spacing:-.01em}
-h2{font-size:clamp(30px,3.6vw,42px)}
-h3{font-size:25px}
+h1,h2,h3{font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6.5vw,96px);line-height:1;letter-spacing:-.022em}
+h2{font-size:clamp(32px,4.2vw,58px);letter-spacing:-.012em}
+h3{font-size:26px}
 p{margin:0;max-width:64ch;text-wrap:pretty}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:8px 18px}
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 video,img{display:block;width:100%}
-.band{padding-inline:max(5vw,18px)}
-.in{max-width:1280px;margin-inline:auto}
+.band{padding-inline:max(4.5vw,18px)}
+.in{max-width:1400px;margin-inline:auto}
 .note{font-size:16px;color:var(--soft)}
+.pad{padding-block:var(--gap)}
+.gray{background:var(--gray)}
+.dark{background:var(--ink);color:#fff}
+/* A heading on the left, its text on the right */
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px clamp(28px,5vw,80px);align-items:end}
 
-nav{display:flex;flex-wrap:wrap;gap:0 28px;align-items:center;padding-block:16px}
+nav{display:flex;flex-wrap:wrap;gap:0 28px;align-items:center;padding-block:14px}
 nav b{font-size:22px;margin-inline-end:auto}
 nav a{text-decoration:none;padding-block:9px}
-.lead{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px clamp(28px,5vw,80px);align-items:end;padding-top:clamp(20px,3.6vw,52px)}
-.lead p{font-size:20px}
-.go{display:inline-flex;align-items:center;min-height:46px;padding:8px 22px;background:var(--ink);color:#fff;text-decoration:none;margin:20px 10px 0 0}
+h1{padding-top:clamp(18px,2.4vw,36px)}
+/* The top of the picture is empty, so the title may reach into it */
+#hero{max-width:2100px;margin:clamp(-110px,-4.6vw,0px) auto 0;aspect-ratio:3;object-fit:cover;position:relative;z-index:-1;-webkit-mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000);mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000)}
+.lead{align-items:start;margin-top:clamp(-40px,-2vw,0px);padding-bottom:clamp(44px,5vw,80px)}
+.lead p{font-size:20px;line-height:1.45}
+.lead .note{font-size:16px;margin-top:12px}
+.go{display:inline-flex;align-items:center;min-height:48px;padding:8px 24px;background:var(--ink);color:#fff;text-decoration:none;margin:20px 10px 0 0}
 .go:hover{background:var(--blue);color:#fff}
 .go.two{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .go.two:hover{color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
-/* The top of the picture is empty, so the text may reach into it */
-#hero{max-width:1920px;margin:clamp(-70px,-3vw,0px) auto 0;aspect-ratio:3;object-fit:cover;position:relative;z-index:-1;-webkit-mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000);mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000)}
-.flips{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between;padding-bottom:clamp(44px,6vw,88px)}
 .switch{display:inline-flex;box-shadow:inset 0 0 0 1px var(--ink);background:#fff}
+.switch button:hover{color:var(--blue)}
 .switch button[aria-pressed=true]{background:var(--ink);color:#fff}
 
-.tasks{padding-top:clamp(44px,6vw,88px);border-top:1px solid var(--line)}
-.tasks p{margin-top:12px}
-.bar{position:sticky;top:0;z-index:2;background:#fffffff2;padding-block:12px;margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center}
-.bar .note{margin:0}
-.kind{padding-top:36px}
-.kind p{margin-top:6px}
-.grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:22px 24px;margin-top:10px}
-.tile{display:block;width:100%;padding:0;text-align:center;line-height:1.3}
+.bar{position:sticky;top:0;z-index:2;background:var(--gray);padding-block:12px;margin-top:28px;display:flex;gap:6px 32px;align-items:center;justify-content:space-between}
+#jump{display:flex;gap:0 24px;overflow-x:auto;scrollbar-width:none}
+#jump a{flex:none;text-decoration:none;padding-block:9px;border-bottom:2px solid #0000}
+#jump a[aria-current]{border-color:var(--ink)}
+.kind{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3.6fr);gap:14px clamp(24px,3vw,48px);align-items:start;border-top:1px solid #b9bcc0;padding-top:20px;margin-top:44px}
+.bar+div .kind:first-child{margin-top:12px}
+.about{position:sticky;top:88px}
+.about p{margin-top:8px}
+/* White renders side by side on gray, like a contact sheet */
+.grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
+.tile{display:flex;flex-direction:column;width:100%;padding:0 0 14px;text-align:start;line-height:1.3;background:#fff;position:relative}
 .tile video{aspect-ratio:4/3;object-fit:cover}
-.tile span{display:block;color:var(--soft);font-size:15px;min-height:1.3em}
-.tile:hover b,.tile:focus-visible b{color:var(--blue);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.tile b,.tile span{padding-inline:16px}
 .tile b{font-weight:400}
+.tile span{color:var(--soft);font-size:15px}
+.tile:hover::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 2px var(--blue);pointer-events:none}
+.tile:hover b{color:var(--blue)}
+.tile:focus-visible{z-index:1;outline-offset:0}
 
-.gray{background:var(--gray);padding-block:clamp(44px,6vw,88px)}
-.method{padding-block:clamp(44px,6vw,88px);margin-top:clamp(44px,6vw,88px);border-top:1px solid var(--line)}
-.how{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,5fr);gap:20px clamp(28px,4vw,64px);align-items:center;margin-top:16px}
+.how{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px clamp(28px,4vw,72px);align-items:center;margin-top:clamp(20px,3vw,44px)}
 .how img{height:auto;aspect-ratio:1200/600;object-fit:cover}
 .how ul{padding-left:1.1em;margin:16px 0 18px}.how li{margin-bottom:10px}
 .iter{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 24px;align-items:center}
 .iter output{font-variant-numeric:tabular-nums;min-width:15.5em;text-align:end}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--orange);cursor:pointer}
-.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px;margin:28px 0 56px}
-.facts b{display:block;font-weight:400;font-size:clamp(38px,4.6vw,60px);line-height:1;margin-bottom:10px}
-.facts p{font-size:17px}
-.lim{columns:2 320px;column-gap:56px;padding-left:1.1em;margin:18px 0 0}.lim li{break-inside:avoid;margin-bottom:12px}
-sup{line-height:0;font-size:.55em;vertical-align:.7em}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px clamp(20px,3vw,48px);margin-top:clamp(32px,4.4vw,68px)}
+.facts div{border-top:1px solid #fff6;padding-top:18px}
+.facts b{display:block;font-weight:400;font-size:clamp(42px,5.6vw,84px);line-height:1;letter-spacing:-.02em;margin-bottom:14px;white-space:nowrap}
+.facts p{font-size:17px;color:#d5d7da}
+.lim{padding:0;margin:0;list-style:none}.lim li{border-top:1px solid var(--line);padding-block:16px;max-width:none}
+.limits{align-items:start}
+sup{line-height:0;font-size:.5em;vertical-align:.8em}
 
-.start{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:24px clamp(28px,5vw,72px);align-items:start;padding-block:clamp(44px,6vw,88px)}
+.start{align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
 .start p{margin-top:14px}
-.code{position:relative}
-pre{overflow-x:auto;background:var(--gray);padding:22px;margin:0;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace}
-#copy{position:absolute;top:0;right:0;background:var(--gray);font-size:16px}#copy:hover{color:var(--blue)}
-footer{font-size:16px;border-top:1px solid var(--line);color:var(--soft);padding-block:30px}footer p{max-width:90ch}footer p+p{margin-top:8px}
+.code{position:relative;background:var(--ink);color:#fff}
+pre{overflow-x:auto;padding:52px 28px 28px;margin:0;font:16px/1.8 ui-monospace,Menlo,Consolas,monospace}
+#copy{position:absolute;top:0;right:0;font-size:16px}#copy:hover{text-decoration:underline;text-underline-offset:3px}
+.code :focus-visible{outline-color:#fff;outline-offset:-4px}
+footer{font-size:16px;color:var(--soft);padding-block:36px}footer .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px clamp(28px,5vw,80px)}
 
-dialog{border:0;padding:0;width:min(1240px,100vw - 24px);max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}
-dialog::backdrop{background:#1b1c1ecc}
+dialog{border:0;padding:0;width:min(1400px,100vw - 24px);max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}
+dialog::backdrop{background:#1b1c1ee6}
 .top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 10px 0 24px}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));padding:4px 24px 22px;gap:12px 24px}
 .pair video{aspect-ratio:4/3}.pair figure{margin:0;max-width:760px;width:100%;margin-inline:auto}.pair figcaption{line-height:1.35}.pair figcaption span{color:var(--soft)}
-@media(max-width:1000px){.grid{--n:2!important}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:820px){.lead,.how,.start{grid-template-columns:minmax(0,1fr)}#hero{margin-top:0;aspect-ratio:auto;height:62vw;min-height:250px}}
-@media(max-width:560px){body{font-size:17px}nav{gap:0 18px}nav b{width:100%}.grid{gap:16px 10px}.tile{font-size:16px}.tile span{font-size:14px}.iter{grid-template-columns:minmax(0,1fr)}.iter output{text-align:start}.switch{width:100%}.switch button{flex:1;padding-inline:4px}}
+@media(max-width:1080px){.kind{grid-template-columns:minmax(0,1fr)}.about{position:static}.bar{flex-wrap:wrap}html{scroll-padding-top:140px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.split,.how{grid-template-columns:minmax(0,1fr)}#hero{margin-top:0;aspect-ratio:auto;height:64vw;min-height:260px;object-position:42% 50%}.lead{margin-top:0}.lead>div:first-child{order:2}.grid[style*="4"]{--n:2!important}}
+@media(max-width:560px){.grid{--n:2!important}/* No hole in the last row */.tile:first-child:nth-last-child(odd){grid-column:1/-1}body{font-size:17px}nav{gap:0 18px}nav b{width:100%}.tile{font-size:16px;padding-bottom:12px}.tile b,.tile span{padding-inline:12px}.tile span{font-size:14px}.iter{grid-template-columns:minmax(0,1fr)}.iter output{text-align:start}.switch{width:100%}.switch button{flex:1;padding-inline:4px}.facts p{font-size:16px}.facts{gap:28px 18px}pre{font-size:14px;padding-inline:18px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -96,28 +110,26 @@ dialog::backdrop{background:#1b1c1ecc}
 <header>
 <div class="band"><div class="in">
 <nav><b>HM-iLQR</b><a href="#tasks">Tasks</a><a href="#method">Method</a><a href="#start">Quick start</a><a href="https://github.com/YunxiTang/hm-ddp">GitHub</a></nav>
-<div class="lead">
 <h1>One solver, from a pendulum to a humanoid that flips</h1>
+</div></div>
+<video id="hero" muted loop playsinline autoplay poster="media/hero_frontflip.jpg" src="media/hero_frontflip.mp4#t=1.9" aria-label="Seven Unitree G1 robots in a row show successive moments of one flip"></video>
+<div class="band"><div class="in split lead">
 <div><p>HM-iLQR is a constrained trajectory optimizer for robots, in Python on MuJoCo. It plans whole motions within torque, joint and collision limits, and also runs as model predictive control.</p>
 <a class="go" href="https://github.com/YunxiTang/hm-ddp">View on GitHub</a><a class="go two" href="#tasks">See all tasks</a></div>
-</div>
-</div></div>
-<video id="hero" muted loop playsinline autoplay poster="media/hero_frontflip.jpg" src="media/hero_frontflip.mp4" aria-label="Seven Unitree G1 robots in a row show successive moments of one flip"></video>
-<div class="band"><div class="in flips">
-<div class="switch" id="flips" role="group" aria-label="Flip"><button aria-pressed="true" data-v="frontflip">Forward flip</button><button aria-pressed="false" data-v="sideflip">Side flip</button><button aria-pressed="false" data-v="backflip">Backflip</button></div>
-<p class="note">One solved trajectory, drawn seven times, 0.14 s apart: light is early, full colour is late.</p>
+<div><div class="switch" id="flips" role="group" aria-label="Flip"><button aria-pressed="true" data-v="frontflip">Forward flip</button><button aria-pressed="false" data-v="sideflip">Side flip</button><button aria-pressed="false" data-v="backflip">Backflip</button></div>
+<p class="note">One solved trajectory, drawn seven times, 0.14 s apart: light is early, full colour is late.</p></div>
 </div></div>
 </header>
 
 <main>
-<section class="band" id="tasks"><div class="in tasks">
-<h2>Every task, solved and then performed</h2>
-<p>The solution is the trajectory that HM-iLQR computes. In the MPC run, a separate, finer simulation of the robot follows it, replanning on the way. Push-T and the Sharpa hand work differently, as noted there. Select a task to see both side by side.</p>
-<div class="bar"><div class="switch" id="kind" role="group" aria-label="What the videos show"><button aria-pressed="true" data-k="opt">Solution</button><button aria-pressed="false" data-k="mpc">MPC run</button></div></div>
+<section class="band gray pad" id="tasks"><div class="in">
+<div class="split"><h2>Every task, solved and then performed</h2>
+<p>The solution is the trajectory that HM-iLQR computes. In the MPC run, a separate, finer simulation of the robot follows it, replanning on the way. Push-T and the Sharpa hand work differently, as noted there. Select a task to see both side by side.</p></div>
+<div class="bar"><div id="jump" role="navigation" aria-label="Kinds of tasks"></div><div class="switch" id="kind" role="group" aria-label="What the videos show"><button aria-pressed="true" data-k="opt">Solution</button><button aria-pressed="false" data-k="mpc">MPC run</button></div></div>
 <div id="gallery"></div>
 </div></section>
 
-<section class="band" id="method"><div class="in method">
+<section class="band pad" id="method"><div class="in">
 <h2>It may cheat at first, then the gaps close</h2>
 <div class="how">
 <div><img id="pic" src="media/iterate_01.jpg" width="1200" height="750" alt="Path of a planar quadrotor around three discs, in eight pieces that join as the solver iterates">
@@ -131,7 +143,7 @@ dialog::backdrop{background:#1b1c1ecc}
 </div></div>
 </div></section>
 
-<section class="band gray"><div class="in">
+<section class="band dark pad"><div class="in">
 <h2>Checked apart from the solver</h2>
 <div class="facts">
 <div><b id="count">37</b><p>tasks with a solved trajectory, each also carried out to the end in a finer simulation</p></div>
@@ -139,9 +151,12 @@ dialog::backdrop{background:#1b1c1ecc}
 <div><b>4×10<sup>−7</sup></b><p>most that any limit is exceeded, in the units of that limit</p></div>
 <div><b>14 ms</b><p>for one whole-body plan of G1 while walking, on an 18-core Mac; a new one is due every 20 ms</p></div>
 </div>
-<h3>What it does not do yet</h3>
+</div></section>
+
+<section class="band pad"><div class="in split limits">
+<h2>What it does not do yet</h2>
 <ul class="lim">
-<li>For Push-T and the Sharpa hand, a random search finds the contacts and HM-iLQR mostly keeps them. With the hand, following a solution often misses the target, for most objects in up to half of the tries, so it is tried again.</li>
+<li>For Push-T and the Sharpa hand, a random search finds the contacts and HM-iLQR mostly keeps them. Not every solution for the hand can be followed: of six for the marker, one reached the target in all runs and four in none.</li>
 <li>Pouring with that hand runs in closed loop only. A solve of the whole cup motion was tried and left gaps.</li>
 <li>With contacts, solutions are valid but usually not strictly converged, so cheaper ones may exist.</li>
 <li>The flips depend on the sketch they start from: some take-off speeds do not lead to a valid flip.</li>
@@ -149,7 +164,7 @@ dialog::backdrop{background:#1b1c1ecc}
 </ul>
 </div></section>
 
-<section class="band" id="start"><div class="in start">
+<section class="band gray pad" id="start"><div class="in split start">
 <div><h2>Quick start</h2><p>You need <a href="https://docs.astral.sh/uv/">uv</a>, and ffmpeg for the videos. The last command solves a task, runs MPC on it, and saves both as a result and a video.</p>
 <p><a href="https://github.com/YunxiTang/hm-ddp/blob/main/hm_ddp/README.md">Documentation and results</a></p></div>
 <div class="code"><pre tabindex="0"><code>git clone https://github.com/YunxiTang/hm-ddp
@@ -172,6 +187,7 @@ const G1=(id,name,rec)=>({id:'g1_'+id,name,sub:'CMU '+rec});
 // Followed by a search instead of MPC
 const HAND=(id,name)=>({id:'sharpa_'+id,name,search:1});
 const KINDS=[
+ {t:'Flight and classic control',n:4,v:[{id:'quadrotor3d',name:'Quadrotor through pillars and balls'},{id:'planar_quadrotor',name:'Planar quadrotor'},{id:'acrobot',name:'Acrobot swing-up'},{id:'cart_double_pendulum',name:'Double pendulum on a cart'}]},
  {t:'Flips',n:3,p:'The backflip and the forward flip start from a sketch, the side flip from a recorded person.',v:[
   {id:'g1_backflip',name:'Backflip',sub:'from a rough sketch'},{id:'g1_frontflip',name:'Forward flip',sub:'from the backflip sketch, played backward'},G1('sideflip','Side flip','90_08')]},
  {t:'Motion tracking',n:3,p:'G1 repeats recorded people within its own limits. The skeleton is the person: blue is the left side, orange the right.',v:[
@@ -181,16 +197,20 @@ const KINDS=[
   G1('wash','Window washing','14_10'),G1('signals','Basketball signals','29_02'),G1('walk','Walk forward and sideways','41_02')]},
  {t:'Walking',n:4,v:[{id:'g1_steps',name:'G1 takes eight steps'},{id:'quadruped_trot',name:'ANYmal trots'},{id:'quadruped_walk',name:'ANYmal walks',sub:'no step schedule given'},{id:'quadruped',name:'ANYmal stands up and twists'}]},
  {t:'Manipulation',n:4,p:'For Push-T, a random search finds from which sides to push, then HM-iLQR optimizes the whole motion. A search over small corrections, not MPC, follows it.',v:[{id:'ur5e',name:'UR5e reaches around a ball'},{id:'mobile_manipulator',name:'TidyBot carries a cup'},{id:'push',name:'A ball pushes a box'},{id:'push_t',name:'Push-T',search:1}]},
- {t:'Sharpa hand',n:4,p:'A random search finds the grips, then HM-iLQR improves the whole motion and lowers its cost, by 13&nbsp;% for the egg but only 0.05&nbsp;% for the hammer. A search over small corrections, not MPC, follows the solution; the cube and the hammer need more correcting at the end. Pouring has no solution of the whole motion. Translucent green shows the target, the small cube that of the cube, and the green cup is the recorded one.',v:[
+ {t:'Sharpa hand',n:4,p:'A random search finds the grips, then HM-iLQR improves the whole motion and lowers its cost, by 46&nbsp;% for the ball but only 0.1&nbsp;% for the hammer. A search over small corrections, not MPC, follows the solution; the hammer shown here needs more correcting at the end. Pouring has no solution of the whole motion. Translucent green shows the target, the small cube that of the cube, and the green cup is the recorded one.',v:[
   HAND('phone','Turns a phone over'),HAND('balls','Two balls trade places'),HAND('marker','Turns a marker'),HAND('egg','Turns an egg'),HAND('ball','Turns a ball'),
-  HAND('cube','Turns a cube'),HAND('hammer','Moves along a hammer'),{id:'sharpa_pour',name:'Pours like a human',only:1}]},
- {t:'Flight and classic control',n:4,v:[{id:'quadrotor3d',name:'Quadrotor through pillars and balls'},{id:'planar_quadrotor',name:'Planar quadrotor'},{id:'acrobot',name:'Acrobot swing-up'},{id:'cart_double_pendulum',name:'Double pendulum on a cart'}]}];
+  HAND('cube','Turns a cube'),HAND('hammer','Moves along a hammer'),{id:'sharpa_pour',name:'Pours like a human',only:1}]}];
 // Shown iterates of the planar quadrotor: number and largest gap [m], from export_iterates.py
 const STEPS=[[0,.38],[1,.054],[2,.016],[3,.0073],[4,.0022],[6,3.6e-4],[9,1.1e-5],[14,1.2e-7],[20,.014],[21,.012],[22,.0013],[24,1.3e-4],[28,3.6e-7],[34,9.8e-10],[42,2.5e-6],[53,1.4e-11]];
 const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const all=KINDS.flatMap(k=>k.v),info=Object.fromEntries(all.map(v=>[v.id,v]));
+const slug=k=>k.t.split(' ')[0].toLowerCase();
 $('#count').textContent=all.filter(v=>!v.only).length;
-$('#gallery').innerHTML=KINDS.map(k=>`<section class="kind"><h3>${k.t}</h3>${k.p?`<p class="note">${k.p}</p>`:''}<div class="grid" style="--n:${k.n}">${k.v.map(v=>`<button class="tile" data-id="${v.id}" aria-haspopup="dialog"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><b>${v.name}</b><span></span></button>`).join('')}</div></section>`).join('');
+$('#gallery').innerHTML=KINDS.map(k=>`<section class="kind" id="${slug(k)}"><div class="about"><h3>${k.t}</h3>${k.p?`<p class="note">${k.p}</p>`:''}</div><div class="grid" style="--n:${k.n}">${k.v.map(v=>`<button class="tile" data-id="${v.id}" aria-haspopup="dialog"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><b>${v.name}</b><span></span></button>`).join('')}</div></section>`).join('');
+$('#jump').innerHTML=KINDS.map(k=>`<a href="#${slug(k)}">${k.t}</a>`).join('');
+// Mark the kind that is on the screen
+const spot=new IntersectionObserver(es=>es.forEach(e=>{const a=$(`#jump a[href="#${e.target.id}"]`);if(!e.isIntersecting)return a.removeAttribute('aria-current');a.setAttribute('aria-current','true');a.parentNode.scrollTo({left:a.offsetLeft-a.parentNode.offsetLeft-40})}),{rootMargin:'-30% 0px -69% 0px'});
+document.querySelectorAll('.kind').forEach(k=>spot.observe(k));
 const vids=[...document.querySelectorAll('#gallery video')],seen=new Set();
 const play=v=>{if(!calm)v.play().catch(()=>{})};
 let kind='opt';
@@ -202,8 +222,10 @@ const pick=(box,f)=>box.addEventListener('click',e=>{const b=e.target.closest('b
 label();vids.forEach(v=>eye.observe(v));
 pick($('#kind'),b=>{kind=b.dataset.k;label();seen.forEach(v=>{load(v);play(v)})});
 
+// Each video starts in mid-flip [s], at the frame of its poster
+const AIR={frontflip:1.9,sideflip:1.87,backflip:1.84};
 const hero=$('#hero');if(calm){hero.autoplay=false;hero.pause()}
-pick($('#flips'),b=>{const s='media/hero_'+b.dataset.v;hero.poster=s+'.jpg';hero.src=s+'.mp4';play(hero)});
+pick($('#flips'),b=>{const s='media/hero_'+b.dataset.v;hero.poster=s+'.jpg';hero.src=s+'.mp4#t='+AIR[b.dataset.v];play(hero)});
 
 const box=$('#both');
 $('#gallery').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const i=info[t.dataset.id];
