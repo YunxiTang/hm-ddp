@@ -1,4 +1,4 @@
-"""Five tasks for the Sharpa Wave hand, each solved as one motion.
+"""Seven tasks for the Sharpa Wave hand, each solved as one motion.
 
     uv run python -m hm_ddp.examples.hand_tasks phone balls --video hand.mp4
 
@@ -6,6 +6,7 @@
 - ``balls``: let two balls trade places in the palm
 - ``marker``, ``egg``: turn it by 90 degrees about the vertical; only the direction of its axis counts
 - ``ball``: turn a ball by 90 degrees
+- ``cube``, ``hammer``: the tasks of ``inhand.py`` and ``hammer.py``, with their limits at the end
 
 Only the goal is given. ``explore`` finds how the fingers let go and grip again: every 50 ms it
 simulates many random finger motions for the next half second and carries out the start of the
@@ -26,11 +27,13 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation
 
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem, search
+from hm_ddp.examples import hammer, inhand
 from hm_ddp.examples.inhand import DT, FINE, GRASP, JOINTS, finish, palm_up
 from hm_ddp.examples.video import add_geom, save_video
 from hm_ddp.statespace import StateSpace
 
-SPHERE, CYLINDER, BOX, ELLIPSOID = (getattr(mujoco.mjtGeom, f"mjGEOM_{n}") for n in ("SPHERE", "CYLINDER", "BOX", "ELLIPSOID"))
+SPHERE, CYLINDER, BOX, ELLIPSOID, MESH = (getattr(mujoco.mjtGeom, f"mjGEOM_{n}")
+                                          for n in ("SPHERE", "CYLINDER", "BOX", "ELLIPSOID", "MESH"))
 ALONG_X = Rotation.from_euler("y", 90, degrees=True).as_quat(scalar_first=True)  # the axis of a cylinder
 FLAT = {"mass": 0, "contype": 0, "conaffinity": 0}  # only for the video
 HORIZON, KNOTS, EVERY = 50, 5, 5  # steps of a searched motion, knots of its changes, steps carried out
@@ -56,6 +59,7 @@ class Task:
     seconds = 6.0  # for the search
     hold_rotation = 50.0  # weight of the rotation when following a solution
     lead = 30.0  # degrees that the search tries to turn the object within a motion
+    view = (-0.02, 0.0, 0.05), 0.36, 15, -52  # of the video: where it looks, distance, azimuth, elevation
 
     def model(self, timestep=DT, friction=1.0):
         spec, lean, turn = palm_up(timestep)
@@ -127,6 +131,9 @@ class Task:
         rot = Rotation.from_rotvec(self.missing(xs[-1])) * self.now(xs[-1])
         weights = np.r_[[self.position] * 3, [self.rotation] * 3]
         return np.tile(np.r_[self.pos, rot.as_quat(scalar_first=True)], (len(xs), 1)), weights, np.r_[[1e4] * 3, [50] * 3]
+
+    def corrector(self, seed, threads):
+        """What brings the object to the target after following the solution, if there is anything."""
 
     def targets(self):
         """Poses to draw in the video, one for each object."""
@@ -224,7 +231,44 @@ class Balls(Task):
         return [(p, Rotation.identity()) for p in self.goal]
 
 
-TASKS = {"phone": Phone, "balls": Balls, "marker": Marker, "egg": Egg, "ball": Ball}
+class Cube(Task):
+    near = inhand.REACHED
+
+    def model(self, timestep=DT, friction=1.0):
+        return inhand.hand(timestep, friction, stickers=True)
+
+    def corrector(self, seed, threads):
+        return inhand.Hand(inhand.Goal(self.pos, self.rot), None, seed, threads)
+
+
+class Hammer(Task):
+    """The grip moves towards the head, and the hand stays where it is."""
+
+    rest, turn, near = hammer.GRASP, (0, 0, 0), inhand.REACHED
+    position, rotation, seconds = 2e4, 50.0, 12.0
+    shift, reach = 0.06, 0.03  # m that the hammer moves, and that the search tries to move it within a motion
+    view = (-0.03, -0.1, 0.05), 0.5, 180, -38
+
+    def model(self, timestep=DT, friction=1.0):
+        return hammer.hand(timestep, friction)
+
+    def grasp(self, model):
+        return hammer.grasp(model)
+
+    def corrector(self, seed, threads):
+        return inhand.Hand(inhand.Goal(self.pos, self.rot), hammer.SETTINGS, seed, threads, hammer.hand, hammer.GRASP)
+
+    def begin(self, x):
+        super().begin(x)
+        self.pos = self.pos - self.shift * self.now(x).apply([1, 0, 0])
+
+    def cost(self, xs, x):
+        aim = inhand.Goal(self.pos, self.rot).ahead(x, self.reach)
+        far = ((xs[..., JOINTS : JOINTS + 3] - aim) ** 2 - (xs[..., JOINTS : JOINTS + 3] - self.pos) ** 2).sum(-1)
+        return super().cost(xs, x) + self.position * far
+
+
+TASKS = {"phone": Phone, "balls": Balls, "marker": Marker, "egg": Egg, "ball": Ball, "cube": Cube, "hammer": Hammer}
 
 
 @dataclass
@@ -397,11 +441,22 @@ def follow(task, motion, seed=0, threads=None, samples=512, finalists=12, horizo
 
 
 def perform(task, motion, threads=None, tries=6, verbose=False):
-    """``follow`` with a new seed after each failure: (motion, seed)."""
+    """``follow`` with a new seed after each failure: (motion, seed).
+
+    The cube and the hammer slip more at the finer time step than in the planning model, and end up to
+    4 cm from the target. For them, the search and the placement of ``inhand.py`` go on from there.
+    """
     for seed in range(tries):
-        r = follow(task, motion, seed, threads)
+        rest = task.corrector(seed, threads)
+        r = follow(task, motion, seed, threads, after=0.2 if rest else 1.0)
         if verbose:
             print(f"  follow, seed {seed}: {'done' if r.done else 'failed'}, {task.describe(r.xs[-1])}", flush=True)
+        if rest and not task.lost(r.xs[-1]):
+            end = inhand.move(rest, task.model(DT / FINE), r.xs[-1], task.seconds)
+            r = replace(r, xs=np.r_[r.xs, end.xs[1:]], us=np.r_[r.us, end.us], done=end.success)
+            if verbose:
+                print(f"  then corrected: {'done' if r.done else 'failed'}, {task.describe(r.xs[-1])} "
+                      f"after {len(end.us) * DT:.1f} s more", flush=True)
         if r.done:
             break
     return r, seed
@@ -416,11 +471,14 @@ def save(task, motion, filename):
 
     def decorate(scene, t):
         for body, (pos, rot) in zip(bodies, task.targets()):
-            for g in np.flatnonzero((m.geom_bodyid == body) & (m.geom_contype > 0)):
-                turn = rot * Rotation.from_quat(m.geom_quat[g], scalar_first=True)
-                add_geom(scene, m.geom_type[g], 1.03 * m.geom_size[g], pos + rot.apply(m.geom_pos[g]), turn.as_matrix(), (0.1, 0.8, 0.2, 0.22))
+            for g in np.flatnonzero((m.geom_bodyid == body) & (m.geom_group != 3) & ((m.geom_contype > 0) | (m.geom_type == MESH))):
+                turn, mesh = rot * Rotation.from_quat(m.geom_quat[g], scalar_first=True), m.geom_dataid[g]
+                size = m.geom_size[g] * (1.03 if mesh < 0 else 1)
+                add_geom(scene, m.geom_type[g], size, pos + rot.apply(m.geom_pos[g]), turn.as_matrix(), (0.1, 0.8, 0.2, 0.22))
+                if mesh >= 0:
+                    scene.geoms[scene.ngeom - 1].dataid = 2 * mesh
 
-    save_video(m, xs, filename, (-0.02, 0.0, 0.05), 0.36, 15, -52, decorate=decorate, hold=0)
+    save_video(m, xs, filename, *task.view, decorate=decorate, hold=0)
 
 
 def main():

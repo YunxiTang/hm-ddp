@@ -109,6 +109,7 @@ The planar quadrotor is a separate example: `uv run python -m hm_ddp.examples.pl
   </tr>
   <tr>
     <td align="center"><img src="docs/gifs/sharpa_ball.gif" width="260" alt="Sharpa hand turns a ball"><br><sub>Sharpa hand turns a ball</sub></td>
+    <td align="center"><img src="docs/gifs/push_t.gif" width="260" alt="Push-T: a pusher slides a T onto its target"><br><sub>Push-T: a pusher slides a T onto its target</sub></td>
   </tr>
 </table>
 
@@ -231,19 +232,20 @@ before they have closed.
 
 </details>
 
-### Five more objects, solved as one motion
+### Seven objects, solved as one motion
 
 ```sh
-uv run python -m hm_ddp.examples.both sharpa_phone sharpa_balls sharpa_marker sharpa_egg sharpa_ball
+uv run python -m hm_ddp.examples.both sharpa_phone sharpa_balls sharpa_marker sharpa_egg sharpa_ball sharpa_cube sharpa_hammer
 uv run python -m hm_ddp.examples.hand_tasks egg --video videos/egg.mp4   # one task, only the solution
 ```
 
 The same hand turns a phone-sized box over, lets two balls trade places in the palm, and turns a
 marker, an egg and a ball by 90 degrees about the vertical. Only the goal is given, shown in green. For
 the marker and the egg, only the direction of the axis counts. The egg lies tilted in the hand, so its
-axis moves by 75 degrees. The code is in `examples/hand_tasks.py`.
+axis moves by 75 degrees. The cube (turned to the `left`) and the hammer are those from above. The code is in
+`examples/hand_tasks.py`.
 
-Unlike the tasks above, each of these has a solution of the whole motion:
+Unlike the programs above, this one solves for the whole motion:
 
 1. **Search.** As for the cube, but in the planning model itself, so that the motion has no gaps.
 2. **Solve.** HM-iLQR optimizes the last 0.5 s of it, then the last 1 s, and so on up to the whole motion, and
@@ -252,6 +254,8 @@ Unlike the tasks above, each of these has a solution of the whole motion:
    change early on makes the fingers miss a grip later.
 3. **Follow.** A finer simulation of the hand carries out the solution, and a search over small finger
    corrections brings the object back to it every 50 ms. This is the `_mpc` result. It is not HM-iLQR's `MPC`.
+   The cube and the hammer slip more in the finer simulation and end up to 4 cm from the target. For them, the
+   search and placement of the programs above go on from there.
 
 | Task | Length | Cost, searched and solved | End of the solution, from the target | Follow runs at the target |
 | --- | --- | --- | --- | --- |
@@ -260,16 +264,20 @@ Unlike the tasks above, each of these has a solution of the whole motion:
 | `sharpa_marker`, 90 degrees | 3.7 s | 18.62 → 18.11 (-3 %) | 4.7 degrees, 9.9 mm | 2 of 4 |
 | `sharpa_egg`, 90 degrees | 1.1 s | 5.18 → 4.50 (-13 %) | 1.0 degrees, 3.2 mm | 3 of 4 |
 | `sharpa_ball`, 90 degrees | 2.9 s | 4.01 → 3.57 (-11 %) | 1.5 degrees, 5.8 mm | 3 of 4 |
+| `sharpa_cube`, 90 degrees | 2.1 s | 5.13 → 4.91 (-4 %) | 2.2 degrees, 5.1 mm | 2 of 6, after correcting |
+| `sharpa_hammer`, 6 cm | 1.2 s | 15.03 → 15.02 (-0.05 %) | 2.6 degrees, 1.3 mm | 6 of 6, after correcting |
 
 <details>
 <summary><b>How reliable it is, and what it leaves out</b></summary>
 
 - When the fingers let go and grip comes from the search, and HM-iLQR mostly keeps it. The solutions are local
-  improvements of the searched motion, and those of the phone and the marker stay very close to it.
+  improvements of the searched motion, and those of the phone, the marker and the hammer stay very close to it.
 - At the target means within 8 degrees and 12 mm for the last 0.5 s, 10 degrees and 15 mm for the phone, and
-  10 mm for the balls. That is looser than the 5 degrees and 10 mm of the cube.
-- The search worked with the first seed for four of the tasks, and with the third for the balls.
-- In the 8 follow runs that missed, the object stayed in the hand; the worst ended 18 degrees and 21 mm off
+  10 mm for the balls. That is looser than the 5 degrees and 10 mm of the cube and the hammer.
+- The follow runs of the cube had 4 s for the correction in the table. The program allows 6 s, and with that
+  its first seed works, after 6.8 s with the placement. The hammer needs 3.1 to 7.9 s.
+- The search worked with the first seed for all but the balls, which needed the third.
+- In the 8 follow runs of the first five that missed, the object stayed in the hand; the worst ended 18 degrees and 21 mm off
   (phone). `both` tries again with a new seed. The search alone, without a solution to follow, was worse in
   the finer simulation: 0 of 4 for the phone and the marker, 1 of 4 for the balls.
 - The simulated hand has the friction and the masses of the planning model, and the pose of the object is
@@ -277,6 +285,46 @@ Unlike the tasks above, each of these has a solution of the whole motion:
 - It is not real time: 2 to 11 minutes for each task on 5 threads, with five tasks at once.
 - A valve on a hinge was tried too and left out: with friction in the hinge, three searches did not get
   through a full turn.
+
+</details>
+
+### Push-T
+
+```sh
+uv run python -m hm_ddp.examples.push_t --start 5 --video videos/push_t.mp4   # only the solution
+uv run python -m hm_ddp.examples.both push_t                                  # and the run that follows it
+```
+
+A round pusher slides a T-shaped block onto a target pose, shown in green. This is the task of
+[Diffusion Policy](https://arxiv.org/abs/2303.04137), with the T scaled to a 20 cm bar, and as there it counts as done when
+the T covers 95 % of the target. Only the start and the target are given. The code is in `examples/push_t.py`.
+
+As for the hand, a search in the planning model finds a motion, here from which sides to push. HM-iLQR optimizes
+the whole of it without gaps, and a finer simulation carries out the result, with a search over small corrections
+every 50 ms. From 8 random starts:
+
+| Start | Turn needed | Length | Cost, searched and solved | Coverage, before and solved | Follow runs with 95 % |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 76 degrees | 3.2 s | 0.701 → 0.680 (-3 %) | 19 → 96.0 % | 4 of 4 |
+| 1 | 103 degrees | 1.7 s | 0.698 → 0.655 (-6 %) | 12 → 100 % | 4 of 4 |
+| 2 | 117 degrees | 2.5 s | 0.864 → 0.786 (-9 %) | 16 → 98.4 % | 4 of 4 |
+| 3 | 114 degrees | 3.1 s | 0.925 → 0.901 (-3 %) | 16 → 98.9 % | 4 of 4 |
+| 4 | 102 degrees | 1.7 s | 1.051 → 0.994 (-5 %) | 15 → 100 % | 4 of 4 |
+| 5 (default) | 145 degrees | 2.1 s | 1.207 → 1.128 (-7 %) | 5 → 99.3 % | 3 of 4 |
+| 6 | 136 degrees | 3.3 s | 4.897 → 4.850 (-1 %) | 0 → 98.4 % | 4 of 4 |
+| 7 | 1 degree | 9.3 s | 0.035 → 0.032 (-6 %) | 39 → 99.2 % | 4 of 4 |
+
+<details>
+<summary><b>What it leaves out</b></summary>
+
+- HM-iLQR does not find the way around the block by itself. In a first version of the task, with a faster pusher
+  and averaged Jacobians, it ended at 10 to 43 % coverage from three starts.
+- HM-iLQR's `MPC` does not follow the solutions reliably: 18 to 95 % coverage at the end, from five starts with three
+  sets of weights. The follow runs use the search instead.
+- The friction under the T acts separately along x, along y and against turning. Real friction couples the three.
+- These numbers do not compare with those of learned policies: they see images or keypoints and other starts, while
+  here the state and the model are known exactly.
+- A solve takes 18 to 96 s on 4 threads, with seven at once. A plan of the follow run took 10 to 15 ms in the prototype.
 
 </details>
 
@@ -752,20 +800,18 @@ uv run python -m hm_ddp.examples.both acrobot g1_squat
 for the execution. The files hold the states, the controls, the time step and, where the solver returns
 them, the feedback gains.
 
-- All 34 solutions have been checked apart from the solver: every step follows from the one before
+- All 37 solutions have been checked apart from the solver: every step follows from the one before
   (within 5e-9), and all limits hold (within 4e-7).
-- MPC completes the 29 tasks other than those of the hand. The simulation assumes 30 ms of planning time, whatever it really takes. With that,
+- MPC completes the 29 tasks other than Push-T and those of the hand. The simulation assumes 30 ms of planning time, whatever it really takes. With that,
   `g1_reach_down` falls, so its run is with `--latency 0.02`; it also falls with 40 ms.
 - The small systems and ANYmal go on for 1 s after the end, to show that they stay there.
 - The solutions of the motion tracking clips start from an MPC run, see `plan` in `retarget.py`.
   Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
-- Five hand tasks have both, but a search follows the solution instead of `MPC`, see
-  [above](#five-more-objects-solved-as-one-motion).
-- The other three (`sharpa_pour`, `sharpa_hammer`, `sharpa_cube`) only have `_mpc`: they run in closed loop,
-  with a search and HM-iLQR over short windows. A solve of the whole cup motion, started from the closed-loop
+- [Push-T](#push-t) and [seven hand tasks](#seven-objects-solved-as-one-motion) have both, but a search follows
+  the solution instead of `MPC`.
+- `sharpa_pour` only has `_mpc`: it runs in closed loop, with a search and HM-iLQR over short windows. A solve of the whole cup motion, started from the closed-loop
   run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
-  from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost. The hammer and
-  the cube were not tried.
+  from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost.
 
 ## Method
 
@@ -892,7 +938,7 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
 | `riccati.py` | Backward pass and linear rollout, compiled with Numba |
 | `solver.py` | `HMDDP`, `Options`, `Result`, and restarts after getting stuck |
 | `mpc.py` | `MPC` |
-| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, the flips of G1, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, five more objects in the hand, repeating a human hand, sensor noise and model errors, video output; `both.py` saves the solution and the MPC run of each task |
+| `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, the flips of G1, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, seven objects in the hand solved as one motion, Push-T, repeating a human hand, sensor noise and model errors, video output; `both.py` saves the solution and the MPC run of each task |
 | `tools/blender/` | Blender (Cycles) snapshot renders of the examples ([README](tools/blender/README.md)) |
 | `tools/benchmark_gpu.py` | Times the parts of the solver on a GPU |
 | `tools/paper/` | Data and plots for the paper: each `*_data.py` runs examples and saves them, the matching `plot_*.py` draws the figures |
@@ -915,8 +961,8 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
   than the simulation.
 - With contacts, solutions depend on the options more than usual: different phase counts
   end in slightly different local optima.
-- The solver does not find by itself how to let go and grip again; `examples/inhand.py` and
-  `examples/hand_tasks.py` use a random search for that.
+- The solver does not find by itself how to let go and grip again; `examples/inhand.py`,
+  `examples/hand_tasks.py` and `examples/push_t.py` use a random search for that.
 - The solver does not choose which feet step or when; the trot follows a given
   schedule, and `examples/quadruped_walk.py` gets one from a random search, which does not
   work for every seed. For G1, a separate rule moves the footholds, and the step times stay fixed.

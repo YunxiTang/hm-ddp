@@ -92,7 +92,9 @@ Goal: at least 7 of 10 new seeds give a valid walk, with at most 50 cm of slidin
 
 - [x] Five more objects (`hand_tasks.py`), each solved as one motion: search in the planning model, then HM-iLQR
       from the end backwards. The phone and the marker gain little (0.3 and 3 %).
-- [ ] Try the same on the cube and the hammer, which have no solution of the whole motion yet
+- [x] The same for the cube and the hammer. In the finer simulation both slip and need a correction at the end.
+- [x] Push-T (`push_t.py`), with the same method
+- [ ] Follow the solutions of the hand and of Push-T with `MPC`, which loses the contact, instead of a search
 
 Goal: 16 of 20 tries (now 11), and 5 of 9 with 30 % less friction (now 1).
 
@@ -128,6 +130,12 @@ processors is the likely one.
 
 Dropped after the benchmark: the cube search on the GPU (the GPU is slower for the hand), and the
 backward pass on the GPU (it is not the bottleneck).
+
+Tried on 27 December 2026 and dropped: Newton 1.9 with hydroelastic contact, for the egg in the Sharpa hand.
+The motion depends less on the time step than with ordinary contacts, but the finite-difference Jacobians
+are worse: they miss the change of the egg's velocity after a change of 1e-4 by 45 to 70 % (MuJoCo on the
+CPU: 3 %), and after one of 1e-2 by 88 to 98 % (55 %). Two stiffnesses were tried, always with contact reduction.
+Worth another look if Newton gets smoother contact gradients.
 
 ## 5. Smoothed Jacobians
 

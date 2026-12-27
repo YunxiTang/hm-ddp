@@ -34,8 +34,8 @@ uv run python -m hm_ddp.examples.both g1_backflip
 ```
 
 The last command saves two results and two videos: `g1_backflip_opt`, the solved trajectory, and
-`g1_backflip_mpc`, MPC following it in simulation. `both --list` shows the other tasks; three of the eight
-tasks of the Sharpa hand only have `_mpc` ([details](hm_ddp/README.md#solution-and-mpc-run-of-each-task)).
+`g1_backflip_mpc`, MPC following it in simulation. `both --list` shows the other tasks; one of them,
+`sharpa_pour`, only has `_mpc` ([details](hm_ddp/README.md#solution-and-mpc-run-of-each-task)).
 
 ## Tasks
 
@@ -86,6 +86,7 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
   </tr>
   <tr>
     <td align="center"><img src="hm_ddp/docs/gifs/sharpa_ball.gif" width="260" alt="Sharpa hand turns a ball"><br><sub>Sharpa hand turns a ball</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/push_t.gif" width="260" alt="Push-T: a pusher slides a T onto its target"><br><sub>Push-T: a pusher slides a T onto its target</sub></td>
   </tr>
 </table>
 
