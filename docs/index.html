@@ -112,7 +112,7 @@ dialog::backdrop{background:#1b1c1ecc}
 <main>
 <section class="band" id="tasks"><div class="in tasks">
 <h2>Every task, solved and then performed</h2>
-<p>The solution is the trajectory that HM-iLQR computes. In the MPC run, a separate, finer simulation of the robot follows it, replanning on the way. The Sharpa hand works differently, as noted there. Select a task to see both side by side.</p>
+<p>The solution is the trajectory that HM-iLQR computes. In the MPC run, a separate, finer simulation of the robot follows it, replanning on the way. Push-T and the Sharpa hand work differently, as noted there. Select a task to see both side by side.</p>
 <div class="bar"><div class="switch" id="kind" role="group" aria-label="What the videos show"><button aria-pressed="true" data-k="opt">Solution</button><button aria-pressed="false" data-k="mpc">MPC run</button></div></div>
 <div id="gallery"></div>
 </div></section>
@@ -134,15 +134,15 @@ dialog::backdrop{background:#1b1c1ecc}
 <section class="band gray"><div class="in">
 <h2>Checked apart from the solver</h2>
 <div class="facts">
-<div><b id="count">34</b><p>tasks with a solved trajectory, each also carried out to the end in a finer simulation</p></div>
+<div><b id="count">37</b><p>tasks with a solved trajectory, each also carried out to the end in a finer simulation</p></div>
 <div><b>5×10<sup>−9</sup></b><p>largest gap left between two steps of any solution</p></div>
 <div><b>4×10<sup>−7</sup></b><p>most that any limit is exceeded, in the units of that limit</p></div>
 <div><b>14 ms</b><p>for one whole-body plan of G1 while walking, on an 18-core Mac; a new one is due every 20 ms</p></div>
 </div>
 <h3>What it does not do yet</h3>
 <ul class="lim">
-<li>In the five solved tasks of the Sharpa hand, a random search finds the grips and HM-iLQR mostly keeps them. Following a solution misses the target in up to half of the tries, so it is tried again.</li>
-<li>Three more tasks of that hand run in closed loop only. A solve of the whole cup motion was tried and left gaps.</li>
+<li>For Push-T and the Sharpa hand, a random search finds the contacts and HM-iLQR mostly keeps them. With the hand, following a solution often misses the target, for most objects in up to half of the tries, so it is tried again.</li>
+<li>Pouring with that hand runs in closed loop only. A solve of the whole cup motion was tried and left gaps.</li>
 <li>With contacts, solutions are valid but usually not strictly converged, so cheaper ones may exist.</li>
 <li>The flips depend on the sketch they start from: some take-off speeds do not lead to a valid flip.</li>
 <li>It is made for simulation. Real robots are not its target.</li>
@@ -180,10 +180,10 @@ const KINDS=[
   G1('twist','Trunk twists','13_29'),G1('chop','Chopping wood','79_01'),G1('sweep','Sweep the floor','13_23'),G1('scoop','Scoop and lift','02_06'),
   G1('wash','Window washing','14_10'),G1('signals','Basketball signals','29_02'),G1('walk','Walk forward and sideways','41_02')]},
  {t:'Walking',n:4,v:[{id:'g1_steps',name:'G1 takes eight steps'},{id:'quadruped_trot',name:'ANYmal trots'},{id:'quadruped_walk',name:'ANYmal walks',sub:'no step schedule given'},{id:'quadruped',name:'ANYmal stands up and twists'}]},
- {t:'Manipulation',n:3,v:[{id:'ur5e',name:'UR5e reaches around a ball'},{id:'mobile_manipulator',name:'TidyBot carries a cup'},{id:'push',name:'A ball pushes a box'}]},
- {t:'Sharpa hand',n:4,p:'For the first five, a random search finds the grips, then HM-iLQR improves the whole motion and lowers its cost by 0.3 % (phone) to 13 % (egg). A search over small corrections, not MPC, then follows the solution. The last three have no solution of the whole motion. Translucent green shows the target; for the cup, it is the recorded one.',v:[
+ {t:'Manipulation',n:4,p:'For Push-T, a random search finds from which sides to push, then HM-iLQR optimizes the whole motion. A search over small corrections, not MPC, follows it.',v:[{id:'ur5e',name:'UR5e reaches around a ball'},{id:'mobile_manipulator',name:'TidyBot carries a cup'},{id:'push',name:'A ball pushes a box'},{id:'push_t',name:'Push-T',search:1}]},
+ {t:'Sharpa hand',n:4,p:'A random search finds the grips, then HM-iLQR improves the whole motion and lowers its cost, by 13&nbsp;% for the egg but only 0.05&nbsp;% for the hammer. A search over small corrections, not MPC, follows the solution; the cube and the hammer need more correcting at the end. Pouring has no solution of the whole motion. Translucent green shows the target, the small cube that of the cube, and the green cup is the recorded one.',v:[
   HAND('phone','Turns a phone over'),HAND('balls','Two balls trade places'),HAND('marker','Turns a marker'),HAND('egg','Turns an egg'),HAND('ball','Turns a ball'),
-  {id:'sharpa_cube',name:'Turns a cube',only:1},{id:'sharpa_hammer',name:'Moves along a hammer',only:1},{id:'sharpa_pour',name:'Pours like a human',only:1}]},
+  HAND('cube','Turns a cube'),HAND('hammer','Moves along a hammer'),{id:'sharpa_pour',name:'Pours like a human',only:1}]},
  {t:'Flight and classic control',n:4,v:[{id:'quadrotor3d',name:'Quadrotor through pillars and balls'},{id:'planar_quadrotor',name:'Planar quadrotor'},{id:'acrobot',name:'Acrobot swing-up'},{id:'cart_double_pendulum',name:'Double pendulum on a cart'}]}];
 // Shown iterates of the planar quadrotor: number and largest gap [m], from export_iterates.py
 const STEPS=[[0,.38],[1,.054],[2,.016],[3,.0073],[4,.0022],[6,3.6e-4],[9,1.1e-5],[14,1.2e-7],[20,.014],[21,.012],[22,.0013],[24,1.3e-4],[28,3.6e-7],[34,9.8e-10],[42,2.5e-6],[53,1.4e-11]];

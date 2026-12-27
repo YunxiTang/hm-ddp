@@ -19,13 +19,13 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from export_scenes import geom_color, x2_parts
-from hm_ddp.examples import backflip, flips, hammer, hand_tasks, humanoid, inhand, planar_quadrotor, push, retarget, retarget_hand, systems
+from hm_ddp.examples import backflip, flips, hammer, hand_tasks, humanoid, inhand, planar_quadrotor, push, push_t, retarget, retarget_hand, systems
 from hm_ddp.examples.video import add_geom
 
 ROOT = Path(__file__).parents[2]
 FPS = 30
 MESH = int(mujoco.mjtGeom.mjGEOM_MESH)
-PAUSE = 0.4  # s that the short hand motions rest at both ends
+PAUSE = 0.4  # s that Push-T and the short hand motions rest at both ends
 COUNT, LAG = 7, 0.14  # hero: robots, and seconds between two of them
 # Azimuth and distance of the camera, metres between two robots
 HERO = {"frontflip": (90, 9.8, 1.17), "backflip": (90, 9.8, 1.17), "sideflip": (180, 11.2, 1.35)}
@@ -79,7 +79,16 @@ def scene(name, kind, xs):
             return m, ((ahead, side, 0.62), 2.6 + far / 2, 180, -8), None
         person = retarget.draw_skeleton(retarget.recording(name.removeprefix("g1_"), m.opt.timestep)[0])
         return m, ((ahead, side + 0.55, 0.62), 3.0 + far / 2, 180, -8), person
-    if (hand := name.removeprefix("sharpa_")) in hand_tasks.TASKS:
+    if name == "push_t":
+        turn = Rotation.from_euler("z", push_t.GOAL[2])
+
+        def mark(scn, _):  # the target on the table
+            for (a, b), y in ((push_t.BAR, push_t.BAR_Y), (push_t.STEM, push_t.STEM_Y)):
+                add_geom(scn, mujoco.mjtGeom.mjGEOM_BOX, [a, b, 0.0005], [*push_t.GOAL[:2], 0.001] + turn.apply([0, y, 0]),
+                         turn.as_matrix(), (0.2, 0.75, 0.35, 1))
+
+        return push_t.make_model(), ((0, 0.05, 0), 0.68, 90, -60), mark
+    if (hand := name.removeprefix("sharpa_")) in hand_tasks.TASKS and hand not in ("cube", "hammer"):  # these are below
         task = hand_tasks.TASKS[hand]()
         m = task.model()
         task.begin(xs[0])
@@ -195,7 +204,7 @@ def run(name, out):
     xs, dt = saved["xs"], float(saved["dt"])
     model, camera, decorate = scene(task, kind, xs)
     steps = np.rint(np.arange(0, (len(xs) - 1) * dt + 1e-9, 1 / FPS) / dt).astype(int)
-    if task.removeprefix("sharpa_") in hand_tasks.TASKS:
+    if task == "push_t" or task.removeprefix("sharpa_") in hand_tasks.TASKS:
         steps = np.pad(steps, round(PAUSE * FPS), mode="edge")
     capture(model, [(int(t), [xs[t, : model.nq]]) for t in steps], camera, out / f"{name}.npz", decorate)
 
