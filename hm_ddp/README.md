@@ -391,6 +391,57 @@ This is not a benchmark score, since the left hand and the bowl are left out.
 
 </details>
 
+### DexRetargetBench
+
+Two Sharpa hands repeat what two human hands do with a tool and a target object, in ten tasks of
+[DexRetargetBench](https://dexretargetbench.github.io/) from the [TACO](https://github.com/leolyliu/TACO-Instructions)
+dataset (Liu et al., CVPR 2024, CC BY 4.0; motions retargeted to the robot). The GIFs show official runs.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/gifs/dexbench_pour.gif" width="170" alt="Pouring"><br><sub>Pouring</sub></td>
+    <td align="center"><img src="docs/gifs/dexbench_stick_mug.gif" width="170" alt="Stick and mug"><br><sub>Stick and mug</sub></td>
+    <td align="center"><img src="docs/gifs/dexbench_glue_box.gif" width="170" alt="Glue gun and box"><br><sub>Glue gun and box</sub></td>
+    <td align="center"><img src="docs/gifs/dexbench_fill_teapot.gif" width="170" alt="Filling a teapot"><br><sub>Filling a teapot</sub></td>
+    <td align="center"><img src="docs/gifs/dexbench_brush_tray.gif" width="170" alt="Brush and tray"><br><sub>Brush and tray</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/dexbench_spatula_bowl.gif" width="170" alt="Spatula and bowl"><br><sub>Spatula and bowl</sub></td>
+    <td align="center"><img src="docs/gifs/dexbench_two_bowls.gif" width="170" alt="Two bowls"><br><sub>Two bowls</sub></td>
+    <td align="center"><img src="docs/gifs/dexbench_hammer_helmet.gif" width="170" alt="Hammer and helmet"><br><sub>Hammer and helmet</sub></td>
+    <td align="center"><img src="docs/gifs/dexbench_roller_jug.gif" width="170" alt="Roller and jug"><br><sub>Roller and jug</sub></td>
+    <td align="center"><img src="docs/gifs/dexbench_spatula_pan.gif" width="170" alt="Spatula and pan"><br><sub>Spatula and pan</sub></td>
+  </tr>
+</table>
+
+All ten pass the benchmark's four success measures in all ten runs, each with other random pushes on the
+objects. We ran the benchmark's own server and scoring ourselves; nothing was submitted to its leaderboard.
+The score is the area under the tracking curve (0 to 100), and the last column tells how much the fingers shake.
+
+| Task | TACO sequence | Score | Finger acceleration, rad/s² |
+|---|---|---|---|
+| Pouring | the example task | 97.2 | 17.8 |
+| Stick and mug | 20231104_133 | 93.0 | 13.2 |
+| Glue gun and box | 20231010_188 | 91.8 | 14.3 |
+| Filling a teapot | 20231031_116 | 91.7 | 10.2 |
+| Brush and tray | 20231103_190 | 89.5 | 17.7 |
+| Spatula and bowl | 20231031_174 | 87.4 | 20.0 |
+| Two bowls | 20231020_088 | 86.6 | 19.8 |
+| Hammer and helmet | 20231002_063 | 86.3 | 23.4 |
+| Roller and jug | 20231103_139 | 85.4 | 21.5 |
+| Spatula and pan | 20231005_018 | 83.5 | 20.3 |
+
+A search finds a motion that holds up when the objects are nudged, and a sampling controller follows it in the
+benchmark's simulation. HM-iLQR refined the motions of four tasks (pouring, teapot, two bowls, spatula and
+bowl). For the others it was not used, or gave a motion that lost the tool. The code is in
+[`tools/dexbench`](tools/dexbench/README.md); the benchmark, TACO and MANO have to be installed separately.
+
+- These are ten chosen tasks, not a whole suite of the benchmark.
+- The motions were picked with our own push tests. The final picks used other random seeds than the official ones.
+- The controller does not run in real time: the simulation waits for it.
+- Before the final motions, weaker ones of some tasks failed the official test.
+- `results/dexbench_TASK_opt.npz` is the solved motion, `_mpc.npz` the ten official runs at 30 Hz.
+
 ## Quadruped: ANYmal C
 
 <table>
@@ -816,6 +867,7 @@ them, the feedback gains.
   Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
 - [Push-T](#push-t) and [seven hand tasks](#seven-objects-solved-as-one-motion) have both, but a search follows
   the solution instead of `MPC`.
+- The ten tasks of [DexRetargetBench](#dexretargetbench) have both, from `tools/dexbench`, not from `both`.
 - `sharpa_pour` only has `_mpc`: it runs in closed loop, with a search and HM-iLQR over short windows. A solve of the whole cup motion, started from the closed-loop
   run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
   from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost.
@@ -948,6 +1000,7 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
 | `examples/` | Example systems, ANYmal and G1 walking, motion retargeting, the flips of G1, a mobile manipulator, turning a cube in a hand, moving the grip along a hammer, seven objects in the hand solved as one motion, Push-T, repeating a human hand, sensor noise and model errors, video output; `both.py` saves the solution and the MPC run of each task |
 | `tools/blender/` | Blender (Cycles) snapshot renders of the examples ([README](tools/blender/README.md)) |
 | `tools/benchmark_gpu.py` | Times the parts of the solver on a GPU |
+| `tools/dexbench/` | Solves tasks of DexRetargetBench ([README](tools/dexbench/README.md)) |
 | `tools/paper/` | Data and plots for the paper: each `*_data.py` runs examples and saves them, the matching `plot_*.py` draws the figures |
 | `docs/algorithm.md` | Description of the algorithm |
 
