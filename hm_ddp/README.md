@@ -444,24 +444,30 @@ bowl). For the others it was not used, or gave a motion that lost the tool. The 
 - The motions were picked with our own push tests. The final picks used other random seeds than the official ones.
 - The controller does not run in real time: the simulation waits for it.
 - Before the final motions, weaker ones of some tasks failed the official test.
-- `results/dexbench_TASK_opt.npz` is the solved motion, `_mpc.npz` the ten official runs at 30 Hz.
+- `results/dexbench_TASK_opt.npz` is the solved motion, `_mpc.npz` the ten official runs at 30 Hz (for the DexterHand tasks below, one run of our own).
 - The videos `videos/dexbench_*.mp4` show the robot on the left, and on the right the recorded objects with the human hands drawn as skeletons.
 
 **Turning an object in one hand (in progress).** The benchmark also has ten motions of 20 s from the
 [DexterHand](https://huggingface.co/datasets/pku-mocca/DexterHand) dataset (DexterCap, Apache 2.0; motions retargeted to
-the robot), in which the left hand keeps turning an object. The search found whole motions within the benchmark's error
-limits for nine of them, in simulation without pushes. Only two have official runs so far:
+the robot), in which the left hand keeps turning an object. One search setup, the same for all ten, found whole motions
+within the benchmark's error limits for nine of them, in simulation without pushes. The controller then followed each
+motion once, in our own test without pushes; none of these runs is official:
 
-| Task | `_mpc` result |
-|---|---|
-| `plate_00_29910` | official, 10 of 10 runs pass |
-| `cuboid_01_5880` | official, 9 of 10 runs pass |
-| `ring_00_11700`, `ring_00_7440` | one run of our own test, not official |
-| `cuboid_01_35430` | one run of our own test without pushes, not official; the object stays within the limits, the check on average errors fails |
-| `cuboid_00_16200`, `cuboid_02_4890`, `cylinder_00_15030`, `prism_00_5640` | none yet, only the solved motion |
+| Task | Mean error of `_opt` | `_mpc` |
+|---|---|---|
+| `plate_00_12810` | 5 mm, 9° | within the limits |
+| `plate_00_29910` | 4 mm, 8° | within the limits |
+| `cuboid_02_4890` | 5 mm, 10° | within the limits |
+| `cylinder_00_15030` | 5 mm, 9° | within the limits |
+| `prism_00_5640` | 5 mm, 9° | within the limits |
+| `ring_00_11700` | 5 mm, 12° | within the limits |
+| `cuboid_01_5880` | 3 mm, 5° | over the limits for 1.5 % of the time |
+| `cuboid_00_16200` | 6 mm, 10° | drops the object |
+| `ring_00_7440` | 7 mm, 12° | drops the object |
 
-`cuboid_01_35430` was found with a newer version of the search that is not in this repository yet. One motion is not solved:
-`plate_00_12810`.
+This setup did not solve `cuboid_01_35430`; its files come from another version of the search, and there the object stays
+within the limits. Neither version is in this repository yet. Earlier motions of `plate_00_29910` and `cuboid_01_5880`,
+which are in the git history, passed 10 and 9 of 10 official runs with pushes; the present ones have no official runs.
 
 ## Quadruped: ANYmal C
 
@@ -888,7 +894,7 @@ them, the feedback gains.
   Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
 - [Push-T](#push-t) and [seven hand tasks](#seven-objects-solved-as-one-motion) have both, but a search follows
   the solution instead of `MPC`.
-- The ten TACO tasks of [DexRetargetBench](#dexretargetbench) have both, from `tools/dexbench`, not from `both`; of its DexterHand tasks, five have both.
+- The ten TACO tasks of [DexRetargetBench](#dexretargetbench) have both, from `tools/dexbench`, not from `both`; so do its ten DexterHand tasks.
 - `sharpa_pour` only has `_mpc`: it runs in closed loop, with a search and HM-iLQR over short windows. A solve of the whole cup motion, started from the closed-loop
   run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
   from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost.
