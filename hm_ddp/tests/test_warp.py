@@ -5,8 +5,8 @@ pytest.importorskip("mujoco_warp")
 import mujoco
 
 from hm_ddp import HMDDP, MujocoCPU, Options
-from hm_ddp.examples import systems
-from hm_ddp.examples.planar_quadrotor import initial_guess, make_model, make_problem
+from hm_ddp.examples.optimize import systems
+from hm_ddp.examples.optimize.planar_quadrotor import initial_guess, make_model, make_problem
 from hm_ddp.warp_dynamics import MujocoWarp
 
 

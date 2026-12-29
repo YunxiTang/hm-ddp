@@ -15,7 +15,7 @@ import time
 import numpy as np
 
 from hm_ddp import HMDDP, MujocoCPU, SiteKinematics
-from hm_ddp.examples import systems as S
+from hm_ddp.examples.optimize import systems as S
 
 
 def solve(name):

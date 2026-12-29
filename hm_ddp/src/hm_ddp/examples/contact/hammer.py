@@ -1,6 +1,6 @@
 """A Sharpa Wave hand holds a hammer by the end of its handle and moves its grip towards the head.
 
-    uv run python -m hm_ddp.examples.hammer --video hammer.mp4
+    uv run python -m hm_ddp.examples.contact.hammer --video hammer.mp4
 
 The hand itself stays where it is, so the fingers have to pass the handle through the fist
 without dropping the hammer. Only the target pose of the hammer is given. The methods are those of
@@ -19,10 +19,10 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from hm_ddp.examples.inhand import DT, FINE, JOINTS, Goal, Hand, Settings, finish, move, palm_up, solve
+from hm_ddp.examples.contact.inhand import DT, FINE, JOINTS, Goal, Hand, Settings, finish, move, palm_up, solve
 from hm_ddp.examples.video import add_geom, save_video
 
-MESH = Path(__file__).parent / "assets" / "taco" / "139_cm.obj"  # x from the end of the handle to the head
+MESH = Path(__file__).parents[1] / "assets" / "taco" / "139_cm.obj"  # x from the end of the handle to the head
 MASS, CENTER = 0.4, (0.0275754, -5.7e-05, -0.001085)  # kg and m, of DexRetargetBench
 INERTIA = (2.645e-4, 4.9462e-3, 5.1474e-3, -5.435e-5, -2.37e-6, 3.5e-7)  # xx, yy, zz, xy, xz, yz, kg m^2
 CUTS = (-0.17, -0.13, -0.07, -0.01, 0.05, 0.095, 0.17)  # m; the hammer collides as the convex hull of each piece

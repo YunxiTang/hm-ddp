@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from hm_ddp import HMDDP, MujocoCPU
-from hm_ddp.examples.systems import FEET, SYSTEMS, UR5E_TARGET, replay
+from hm_ddp.examples.optimize.systems import FEET, SYSTEMS, UR5E_TARGET, replay
 from hm_ddp.penalty import AugmentedBarrier
 
 

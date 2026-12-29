@@ -3,7 +3,7 @@ import shutil
 import numpy as np
 import pytest
 
-from hm_ddp.examples.systems import VIEWS, SYSTEMS
+from hm_ddp.examples.optimize.systems import VIEWS, SYSTEMS
 from hm_ddp.examples.video import save_video
 
 

@@ -19,7 +19,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from export_scenes import geom_color, x2_parts
-from hm_ddp.examples import backflip, flips, hammer, hand_tasks, humanoid, inhand, planar_quadrotor, push, push_t, retarget, retarget_hand, systems
+from hm_ddp.examples.contact import hammer, hand_tasks, inhand, push_t, retarget_hand
+from hm_ddp.examples.optimize import backflip, flips, humanoid, planar_quadrotor, push, retarget, systems
 from hm_ddp.examples.video import add_geom
 
 ROOT = Path(__file__).parents[2]

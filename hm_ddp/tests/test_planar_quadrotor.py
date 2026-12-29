@@ -6,7 +6,7 @@ import pytest
 from scipy.io import loadmat
 
 from hm_ddp import HMDDP, MujocoCPU, Options
-from hm_ddp.examples.planar_quadrotor import initial_guess, make_model, make_problem, path
+from hm_ddp.examples.optimize.planar_quadrotor import initial_guess, make_model, make_problem, path
 
 # solution of the former MATLAB solver, ddp/al_barrier/Planar_Quadrotor in the git history
 MATLAB = Path(__file__).parent / "data/matlab_planar_quadrotor"
@@ -48,7 +48,7 @@ def test_no_worse_than_matlab(dyn):
 
 
 def scenario(monkeypatch, obstacles, x0, xf):
-    import hm_ddp.examples.planar_quadrotor as q
+    import hm_ddp.examples.optimize.planar_quadrotor as q
 
     monkeypatch.setattr(q, "OBSTACLES", np.array(obstacles))
     return dataclasses.replace(make_problem(), x0=np.array(x0), xf=np.array(xf))
@@ -122,7 +122,7 @@ def test_damping_ends_on_a_kink():
     import mujoco
 
     from hm_ddp import Problem
-    from hm_ddp.examples.systems import bounds
+    from hm_ddp.examples.optimize.systems import bounds
 
     model = mujoco.MjModel.from_xml_string("""<mujoco><option timestep="0.01"/><worldbody>
       <geom type="plane" size="1 1 1"/>

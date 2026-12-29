@@ -15,9 +15,9 @@ import mujoco
 import numpy as np
 
 from hm_ddp import MPC, MujocoCPU
-from hm_ddp.examples import humanoid as H
-from hm_ddp.examples.mpc_trot import fine_plant, simulate
-from hm_ddp.examples.systems import trot_problem
+from hm_ddp.examples.optimize import humanoid as H
+from hm_ddp.examples.optimize.mpc_trot import fine_plant, simulate
+from hm_ddp.examples.optimize.systems import trot_problem
 
 
 def anymal(push):

@@ -3,8 +3,8 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from hm_ddp.examples.hammer import CENTER, GRASP, HOLD, MASS, grasp, hand, shift, vertices
-from hm_ddp.examples.inhand import DT, FINE, REACHED
+from hm_ddp.examples.contact.hammer import CENTER, GRASP, HOLD, MASS, grasp, hand, shift, vertices
+from hm_ddp.examples.contact.inhand import DT, FINE, REACHED
 
 
 @pytest.fixture(scope="module")

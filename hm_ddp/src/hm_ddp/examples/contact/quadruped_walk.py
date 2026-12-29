@@ -18,7 +18,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem, search
-from hm_ddp.examples.systems import (FEET, FOOTPRINT, LEG_TORQUE, LEGS, ContactPattern, NoSlip, anymal, anymal_spec, bounds,
+from hm_ddp.examples.optimize.systems import (FEET, FOOTPRINT, LEG_TORQUE, LEGS, ContactPattern, NoSlip, anymal, anymal_spec, bounds,
                                      settle, stance)
 from hm_ddp.examples.video import add_geom, save_video
 from hm_ddp.statespace import StateSpace

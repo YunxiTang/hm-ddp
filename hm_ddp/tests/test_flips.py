@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from hm_ddp import MujocoCPU
-from hm_ddp.examples import backflip, flips
-from hm_ddp.examples.systems import replay
+from hm_ddp.examples.optimize import backflip, flips
+from hm_ddp.examples.optimize.systems import replay
 
 
 def test_sketches_turn_once_in_the_air():

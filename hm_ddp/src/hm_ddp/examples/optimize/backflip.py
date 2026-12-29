@@ -1,6 +1,6 @@
 """Unitree G1 does a backflip: one trajectory optimization over the whole motion.
 
-    uv run python -m hm_ddp.examples.backflip --video videos/g1_backflip.mp4
+    uv run python -m hm_ddp.examples.optimize.backflip --video videos/g1_backflip.mp4
 
 The start is a sketch: a crouch, a push-off, a ballistic flight in a tuck and a landing, with
 poses from inverse kinematics. It breaks the laws of motion, above all at take-off and landing,
@@ -26,9 +26,9 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 from hm_ddp import HMDDP, MPC, MujocoCPU, Options, Problem
-from hm_ddp.examples.humanoid import FEET, SOLE, g1, g1_spec, limb_limits
-from hm_ddp.examples.mpc_trot import simulate
-from hm_ddp.examples.systems import ContactPattern, bounds
+from hm_ddp.examples.optimize.humanoid import FEET, SOLE, g1, g1_spec, limb_limits
+from hm_ddp.examples.optimize.mpc_trot import simulate
+from hm_ddp.examples.optimize.systems import ContactPattern, bounds
 from hm_ddp.examples.video import save_video
 from hm_ddp.statespace import StateSpace
 

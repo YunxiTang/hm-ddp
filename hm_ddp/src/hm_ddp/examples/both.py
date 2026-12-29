@@ -20,21 +20,10 @@ import mujoco
 import numpy as np
 
 from hm_ddp import HMDDP, MPC, MujocoCPU, Options, Problem
-from hm_ddp.examples import (
-    backflip,
-    flips,
-    hand_tasks,
-    humanoid,
-    planar_quadrotor,
-    push,
-    push_t,
-    quadruped_walk,
-    retarget,
-    retarget_hand,
-    systems,
-)
-from hm_ddp.examples.mpc_trot import fine_plant, simulate
-from hm_ddp.examples.uncertainty import different_robot
+from hm_ddp.examples.contact import hand_tasks, push_t, quadruped_walk, retarget_hand
+from hm_ddp.examples.optimize import backflip, flips, humanoid, planar_quadrotor, push, retarget, systems
+from hm_ddp.examples.optimize.mpc_trot import fine_plant, simulate
+from hm_ddp.examples.optimize.uncertainty import different_robot
 from hm_ddp.examples.video import save_video
 from hm_ddp.statespace import StateSpace
 

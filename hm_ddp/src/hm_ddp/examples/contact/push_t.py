@@ -1,6 +1,6 @@
 """Push-T: a round pusher slides a T-shaped block onto a target pose.
 
-    uv run python -m hm_ddp.examples.push_t --start 5 --video push_t.mp4
+    uv run python -m hm_ddp.examples.contact.push_t --start 5 --video push_t.mp4
 
 The task is that of Diffusion Policy (Chi et al., arXiv:2303.04137), with the T scaled to a 20 cm bar. It
 counts as done when the T covers 95 % of the target. Only the start and the target are given.
@@ -20,7 +20,7 @@ import mujoco
 import numpy as np
 
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem, search
-from hm_ddp.examples.hand_tasks import rollout
+from hm_ddp.examples.contact.hand_tasks import rollout
 from hm_ddp.examples.video import add_geom, save_video
 
 BAR, STEM = (0.1, 0.025), (0.025, 0.075)  # half sizes of the two boxes of the T [m]

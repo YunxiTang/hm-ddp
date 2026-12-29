@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from hm_ddp import MujocoCPU
-from hm_ddp.examples.planar_quadrotor import make_model, path, path_jac
+from hm_ddp.examples.optimize.planar_quadrotor import make_model, path, path_jac
 from hm_ddp.penalty import AugmentedBarrier
 from hm_ddp.riccati import backward, linear_rollout
 

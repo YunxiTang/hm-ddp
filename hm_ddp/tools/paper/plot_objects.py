@@ -1,6 +1,6 @@
 """Figures of the hammer, the cup and the walk without a step schedule for the paper.
 
-    cd hm_ddp && uv run python -m hm_ddp.examples.quadruped_walk --seeds 60 --save DATADIR/walk.npz
+    cd hm_ddp && uv run python -m hm_ddp.examples.contact.quadruped_walk --seeds 60 --save DATADIR/walk.npz
     cd hm_ddp/tools/paper && MUJOCO_GL=egl uv run --project ../.. python plot_objects.py DATADIR OUTDIR [hammer] [cup] [walk]
 
 DATADIR holds hammer.npz and cup.npz of objects_data.py, and walk.npz of the first command.
@@ -19,9 +19,9 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
-from hm_ddp.examples import hammer as H
-from hm_ddp.examples import quadruped_walk as W
-from hm_ddp.examples import retarget_hand as R
+from hm_ddp.examples.contact import hammer as H
+from hm_ddp.examples.contact import quadruped_walk as W
+from hm_ddp.examples.contact import retarget_hand as R
 from hm_ddp.examples.video import add_geom
 from style import COLORS, column, label
 

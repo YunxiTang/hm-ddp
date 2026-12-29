@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import mujoco
 import numpy as np
 
-from hm_ddp.examples.humanoid import g1
+from hm_ddp.examples.optimize.humanoid import g1
 from style import COLORS, INK, column, label
 
 CLIPS = {"squat": "Squat", "reach_down": "Reach down", "twist": "Twist", "golf": "Golf swing",

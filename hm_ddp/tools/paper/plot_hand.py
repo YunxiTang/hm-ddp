@@ -15,7 +15,7 @@ import numpy as np
 from style import COLORS, LIMIT, column, label
 
 TARGETS = {"left": "left", "right": "right", "forward": "forward", "back": "back", "roll": "roll"}
-HANDOVER, REACHED = (10.0, 15.0), (5.0, 10.0)  # degrees and mm, as in examples/inhand.py
+HANDOVER, REACHED = (10.0, 15.0), (5.0, 10.0)  # degrees and mm, as in examples/contact/inhand.py
 
 
 def main(d, out):

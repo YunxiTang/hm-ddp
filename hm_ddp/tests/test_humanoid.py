@@ -4,8 +4,8 @@ import pytest
 
 from hm_ddp import MujocoCPU
 from hm_ddp.dynamics import central_difference, forward_difference
-from hm_ddp.examples import humanoid
-from hm_ddp.examples.stepping import Stepper
+from hm_ddp.examples.optimize import humanoid
+from hm_ddp.examples.optimize.stepping import Stepper
 
 
 @pytest.fixture(scope="module")

@@ -1,6 +1,6 @@
 """Seven tasks for the Sharpa Wave hand, each solved as one motion.
 
-    uv run python -m hm_ddp.examples.hand_tasks phone balls --video hand.mp4
+    uv run python -m hm_ddp.examples.contact.hand_tasks phone balls --video hand.mp4
 
 - ``phone``: turn a thin box over
 - ``balls``: let two balls trade places in the palm
@@ -28,8 +28,8 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation
 
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem, search
-from hm_ddp.examples import hammer, inhand
-from hm_ddp.examples.inhand import DT, FINE, GRASP, JOINTS, finish, palm_up
+from hm_ddp.examples.contact import hammer, inhand
+from hm_ddp.examples.contact.inhand import DT, FINE, GRASP, JOINTS, finish, palm_up
 from hm_ddp.examples.video import add_geom, save_video
 from hm_ddp.statespace import StateSpace
 

@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 
 from hm_ddp import MPC, MujocoCPU
-from hm_ddp.examples.mpc_trot import fine_plant, simulate
-from hm_ddp.examples.systems import trot_problem
+from hm_ddp.examples.optimize.mpc_trot import fine_plant, simulate
+from hm_ddp.examples.optimize.systems import trot_problem
 
 
 @pytest.fixture(scope="module")

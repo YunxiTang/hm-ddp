@@ -12,9 +12,9 @@ from pathlib import Path
 
 import numpy as np
 
-from hm_ddp.examples import hammer as H
-from hm_ddp.examples import retarget_hand as R
-from hm_ddp.examples.inhand import DT, solve
+from hm_ddp.examples.contact import hammer as H
+from hm_ddp.examples.contact import retarget_hand as R
+from hm_ddp.examples.contact.inhand import DT, solve
 
 
 def hammer(out):

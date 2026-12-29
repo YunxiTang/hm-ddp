@@ -36,7 +36,7 @@ Notes:
 
 - Colours are MuJoCo's material colours; textured materials (ANYmal) use the mean
   colour of their texture. They are converted from sRGB to Blender's linear space.
-- The camera is the one of the example's video (`VIEWS` in `examples/systems.py`); the
+- The camera is the one of the example's video (`VIEWS` in `examples/optimize/systems.py`); the
   retargeted motions are seen from the front.
 - The G1 walk ignores planning times, so the figure does not depend on how busy the
   machine is. With measured planning times on a busy machine, the walk can fall.
@@ -49,9 +49,9 @@ Notes:
   ANYmal is seen from high on the side, since seen from the front its poses hide each other.
 - `sharpa_cube` (not rendered by default) lets the Sharpa Wave hand turn a cube by 90 degrees
   and shows it at 0, 1/3 and 2/3 of the turn and at the end, side by side (`SHIFT`, since the
-  hand is fixed to the world). It needs `examples/inhand.py`.
+  hand is fixed to the world). It needs `examples/contact/inhand.py`.
 - `g1_squat`, `g1_reach_down`, `g1_twist`, `g1_golf`, `g1_scoop`, `g1_wash`, `g1_lambada` and `g1_charleston` plan a retargeted human motion
-  (`examples/retarget.py`) and let the robot perform it under MPC, also ignoring planning
+  (`examples/optimize/retarget.py`) and let the robot perform it under MPC, also ignoring planning
   times. `key_frames` picks the poses: the start, each pose farthest from the start, the
   closest one between two of those, and the end (one farthest pose also gets the poses
   halfway to it and halfway back; with more than five poses, five are picked as far apart as

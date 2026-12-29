@@ -1,7 +1,7 @@
 """A ball has to push a box 20 cm, and starts 3 cm away from it.
 
-    uv run python -m hm_ddp.examples.push           # exact Jacobians: nothing moves
-    uv run python -m hm_ddp.examples.push --smooth  # the ball pushes the box to the goal
+    uv run python -m hm_ddp.examples.optimize.push           # exact Jacobians: nothing moves
+    uv run python -m hm_ddp.examples.optimize.push --smooth  # the ball pushes the box to the goal
 
 Before they touch, the force on the ball has no effect on the box, so the exact Jacobians give the
 solver no reason to move. Jacobians that are averaged over random changes of the state
@@ -14,7 +14,7 @@ import mujoco
 import numpy as np
 
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem, Smoothed
-from hm_ddp.examples.systems import bounds
+from hm_ddp.examples.optimize.systems import bounds
 from hm_ddp.smoothing import METHODS
 
 GAP, GOAL, FORCE = 0.03, 0.2, 5.0  # m, m, N

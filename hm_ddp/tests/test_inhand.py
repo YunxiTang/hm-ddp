@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from hm_ddp.examples.inhand import DT, FINE, HANDOVER, REACHED, TARGETS, Goal, Hand, grasp, hand, turn
+from hm_ddp.examples.contact.inhand import DT, FINE, HANDOVER, REACHED, TARGETS, Goal, Hand, grasp, hand, turn
 
 
 @pytest.fixture(scope="module")

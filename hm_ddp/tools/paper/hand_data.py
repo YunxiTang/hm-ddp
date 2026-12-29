@@ -7,7 +7,7 @@ import sys
 
 import numpy as np
 
-from hm_ddp.examples import inhand
+from hm_ddp.examples.contact import inhand
 
 data = {}
 for name, target in inhand.TARGETS.items():

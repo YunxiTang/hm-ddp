@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from hm_ddp.examples import both, systems
+from hm_ddp.examples.optimize import systems
+from hm_ddp.examples import both
 
 
 @pytest.mark.parametrize("name, low, high", [("quadrotor3d", 0.2, 6.0), ("ur5e", -systems.UR5E_TORQUE, systems.UR5E_TORQUE)])

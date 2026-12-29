@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from hm_ddp import MujocoCPU
-from hm_ddp.examples import hand_tasks
+from hm_ddp.examples.contact import hand_tasks
 
 
 @pytest.mark.parametrize("name", hand_tasks.TASKS)

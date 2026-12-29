@@ -16,7 +16,7 @@ import numpy as np
 
 from export_videos import PLANAR_VIEW, capture, course
 from hm_ddp import HMDDP, MujocoCPU, Options
-from hm_ddp.examples import planar_quadrotor
+from hm_ddp.examples.optimize import planar_quadrotor
 from hm_ddp.examples.video import add_geom
 
 PHASES, EVERY = 8, 5  # EVERY steps, a bend in the drawn lines

@@ -2,7 +2,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from hm_ddp.examples.retarget_hand import CLEAR, DT, FINGERS, PADS, SUB, demo, errors, guess, scene, success, track
+from hm_ddp.examples.contact.retarget_hand import CLEAR, DT, FINGERS, PADS, SUB, demo, errors, guess, scene, success, track
 
 
 @pytest.fixture(scope="module")

@@ -10,7 +10,7 @@ Benchmarking Generalizable Bimanual Tool-ACtion-Object Understanding", CVPR 2024
 
 The hammer is the tool of TACO's sequence `(hit, hammer, helmet)/20231002_063`, one of the tasks of
 DexRetargetBench (https://dexretargetbench.github.io/). Its mass (0.4 kg), centre of mass and
-inertia in `examples/hammer.py` are the nominal values of that benchmark
+inertia in `examples/contact/hammer.py` are the nominal values of that benchmark
 (https://github.com/DexRetargetBench/h2r-bench, `suites/v0.2/preprocess/taco/objects/tool_139.yaml`,
 Apache 2.0), not measurements.
 
@@ -20,7 +20,7 @@ A recording of a right hand that lifts a cup, tilts it to pour and sets it down,
 sequence `20230930_121`, as prepared by DexRetargetBench: `examples/demos/taco/seq_20230930_121/`
 of https://github.com/DexRetargetBench/h2r-bench at commit
 `72df8500c49dcc11894efea858d17bdb5dc9ba52` (Apache 2.0; the TACO data in it stays CC BY 4.0, see
-above). Used by `examples/retarget_hand.py`. The files here are cut down from that directory:
+above). Used by `examples/contact/retarget_hand.py`. The files here are cut down from that directory:
 
 - `meshes/tool_visual.obj` and `meshes/tool_collision_000.obj` to `_023.obj`: unmodified. The cup
   and its 24 convex pieces.

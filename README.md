@@ -28,8 +28,8 @@ Needs [uv](https://docs.astral.sh/uv/), and `ffmpeg` for videos.
 ```sh
 cd hm_ddp
 uv sync
-uv run python -m hm_ddp.examples.systems quadruped --video quadruped.mp4
-uv run python -m hm_ddp.examples.retarget lambada --video lambada.mp4
+uv run python -m hm_ddp.examples.optimize.systems quadruped --video quadruped.mp4
+uv run python -m hm_ddp.examples.optimize.retarget lambada --video lambada.mp4
 uv run python -m hm_ddp.examples.both g1_backflip
 ```
 
@@ -44,7 +44,11 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu)
 ([which recordings](hm_ddp/README.md#where-the-reference-motions-come-from)).
 
-### Classic control
+### Part 1: HM-iLQR is enough
+
+The solver finds the whole motion itself, from a simple guess, a sketch or a recording.
+
+#### Classic control
 
 <table>
   <tr>
@@ -55,7 +59,7 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 
 [How it works and results](hm_ddp/README.md#classic-control)
 
-### Flight
+#### Flight
 
 <table>
   <tr>
@@ -66,33 +70,18 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 
 [How it works and results](hm_ddp/README.md#flight)
 
-### Manipulation
+#### Manipulation
 
 <table>
   <tr>
     <td align="center"><img src="hm_ddp/docs/gifs/ur5e.gif" width="260" alt="UR5e reaches around a ball"><br><sub>UR5e reaches around a ball</sub></td>
     <td align="center"><img src="hm_ddp/docs/gifs/mobile_manipulator.gif" width="260" alt="TidyBot carries a cup to a table"><br><sub>TidyBot carries a cup to a table</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_cube.gif" width="260" alt="Sharpa hand turns a magic cube"><br><sub>Sharpa hand turns a magic cube</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_hammer.gif" width="260" alt="Sharpa hand moves its grip along a hammer"><br><sub>Sharpa hand moves its grip along a hammer</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_pour.gif" width="260" alt="Sharpa hand repeats a human who pours from a cup"><br><sub>Sharpa hand repeats a human who pours from a cup</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_phone.gif" width="260" alt="Sharpa hand turns a phone over"><br><sub>Sharpa hand turns a phone over</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_balls.gif" width="260" alt="Sharpa hand lets two balls trade places"><br><sub>Sharpa hand lets two balls trade places</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_marker.gif" width="260" alt="Sharpa hand turns a marker"><br><sub>Sharpa hand turns a marker</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_egg.gif" width="260" alt="Sharpa hand turns an egg"><br><sub>Sharpa hand turns an egg</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_ball.gif" width="260" alt="Sharpa hand turns a ball"><br><sub>Sharpa hand turns a ball</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/push_t.gif" width="260" alt="Push-T: a pusher slides a T onto its target"><br><sub>Push-T: a pusher slides a T onto its target</sub></td>
   </tr>
 </table>
 
 [How it works and results](hm_ddp/README.md#manipulation)
 
-### Quadruped: ANYmal C
+#### Quadruped: ANYmal C
 
 <table>
   <tr>
@@ -104,7 +93,7 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 
 [How it works and results](hm_ddp/README.md#quadruped-anymal-c)
 
-### Humanoid walking: Unitree G1
+#### Humanoid walking: Unitree G1
 
 <table>
   <tr>
@@ -115,7 +104,7 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 
 [How it works and results](hm_ddp/README.md#humanoid-walking-unitree-g1)
 
-### Motion tracking: Unitree G1
+#### Motion tracking: Unitree G1
 
 <table>
   <tr>
@@ -147,7 +136,7 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 
 [How it works and results](hm_ddp/README.md#motion-tracking-unitree-g1)
 
-### Flips: Unitree G1
+#### Flips: Unitree G1
 
 <table>
   <tr>
@@ -159,6 +148,33 @@ Green is the goal, red arrows are pushes, and the skeleton is the recorded perso
 
 How it works and results: [backflip](hm_ddp/README.md#backflip-unitree-g1),
 [forward and side flip](hm_ddp/README.md#forward-and-side-flip-unitree-g1)
+
+### Part 2: HM-iLQR is not enough
+
+Fingers have to let go and grip again, and gradients do not show the solver when. A random search finds the contacts,
+and in most tasks HM-iLQR then improves the motion.
+
+<table>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_cube.gif" width="260" alt="Sharpa hand turns a magic cube"><br><sub>Sharpa hand turns a magic cube</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_hammer.gif" width="260" alt="Sharpa hand moves its grip along a hammer"><br><sub>Sharpa hand moves its grip along a hammer</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_pour.gif" width="260" alt="Sharpa hand repeats a human who pours from a cup"><br><sub>Sharpa hand repeats a human who pours from a cup</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_phone.gif" width="260" alt="Sharpa hand turns a phone over"><br><sub>Sharpa hand turns a phone over</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_balls.gif" width="260" alt="Sharpa hand lets two balls trade places"><br><sub>Sharpa hand lets two balls trade places</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_marker.gif" width="260" alt="Sharpa hand turns a marker"><br><sub>Sharpa hand turns a marker</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_egg.gif" width="260" alt="Sharpa hand turns an egg"><br><sub>Sharpa hand turns an egg</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_ball.gif" width="260" alt="Sharpa hand turns a ball"><br><sub>Sharpa hand turns a ball</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/push_t.gif" width="260" alt="Push-T: a pusher slides a T onto its target"><br><sub>Push-T: a pusher slides a T onto its target</sub></td>
+  </tr>
+</table>
+
+[How it works and results](hm_ddp/README.md#part-2-hm-ilqr-is-not-enough), also for the hand tasks of
+[DexRetargetBench](hm_ddp/README.md#dexretargetbench) and a
+[walk without a step schedule](hm_ddp/README.md#walk-without-a-step-schedule-experimental)
 
 ## Repository
 

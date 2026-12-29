@@ -1,8 +1,8 @@
 """Harder test systems.
 
-    uv run python -m hm_ddp.examples.systems acrobot
-    uv run python -m hm_ddp.examples.systems quadruped --film quadruped.png
-    uv run --extra warp python -m hm_ddp.examples.systems ur5e --backend warp --polish
+    uv run python -m hm_ddp.examples.optimize.systems acrobot
+    uv run python -m hm_ddp.examples.optimize.systems quadruped --film quadruped.png
+    uv run --extra warp python -m hm_ddp.examples.optimize.systems ur5e --backend warp --polish
 
 Each builder returns (model, problem, xs_guess, us_guess, options).
 """
@@ -265,8 +265,8 @@ def cart_double_pendulum():
     return m, p, line(x0, xf, N), np.zeros((N, 1)), Options(phases=30)
 
 
-UR5E = Path(__file__).parent / "assets" / "universal_robots_ur5e" / "ur5e.xml"
-X2 = Path(__file__).parent / "assets" / "skydio_x2" / "assets"  # only the look of the quadrotor
+UR5E = Path(__file__).parents[1] / "assets" / "universal_robots_ur5e" / "ur5e.xml"
+X2 = Path(__file__).parents[1] / "assets" / "skydio_x2" / "assets"  # only the look of the quadrotor
 UR5E_TORQUE = np.array([150, 150, 150, 28, 28, 28.0])  # the actuator force limits in the model
 UR5E_SPEED = np.pi  # rad/s, the data sheet's limit for all joints
 UR5E_POSE = np.deg2rad([-145, -70, 90, -110, -90, 0])  # the tool points down
@@ -398,7 +398,7 @@ def quadrotor3d():
 
 LEGS = np.array([0, 0.8, -1.4, 0, 0.8, -1.4, 0, -0.8, 1.4, 0, -0.8, 1.4])  # knees inward
 FOOTPRINT = np.array([[0.36, 0.22, 0.027], [0.36, -0.22, 0.027], [-0.36, 0.22, 0.027], [-0.36, -0.22, 0.027]])
-ANYMAL = Path(__file__).parent / "assets" / "anymal_c" / "anymal_c.xml"
+ANYMAL = Path(__file__).parents[1] / "assets" / "anymal_c" / "anymal_c.xml"
 FEET = ("LF", "RF", "LH", "RH")
 LEG_TORQUE = 80.0  # the actuator force limit in the ANYmal model
 
@@ -543,7 +543,7 @@ def quadruped_trot():
     return m, p, xs, us, Options(phases=p.N // 2)
 
 
-TIDYBOT = Path(__file__).parent / "assets" / "stanford_tidybot" / "tidybot.xml"
+TIDYBOT = Path(__file__).parents[1] / "assets" / "stanford_tidybot" / "tidybot.xml"
 TIDYBOT_POSE = [0, 0, 0, 0, 0.26179939, np.pi, -2.26892803, 0, 0.95993109, np.pi / 2]  # Menagerie's "home"
 TABLES = np.array([[0.62, 0.0], [4.3, 1.2]])  # the second one is wider and higher
 TABLE_R, TABLE_H = np.array([0.22, 0.32]), np.array([0.70, 0.90])

@@ -1,6 +1,6 @@
 """A Sharpa Wave hand turns a magic cube to a target pose, without dropping it.
 
-    uv run python -m hm_ddp.examples.inhand left back --video cube.mp4
+    uv run python -m hm_ddp.examples.contact.inhand left back --video cube.mp4
 
 Only the target pose is given. Two methods share the work:
 
@@ -27,7 +27,7 @@ from scipy.spatial.transform import Rotation
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem, search
 from hm_ddp.examples.video import add_geom, save_video
 
-HAND = Path(__file__).parent / "assets" / "sharpa_wave" / "right_hand.xml"
+HAND = Path(__file__).parents[1] / "assets" / "sharpa_wave" / "right_hand.xml"
 JOINTS = 22  # thumb 5, index, middle and ring finger 4 each, little finger 5
 DT, FINE = 0.01, 5  # planning time step, and simulation steps in it
 CUBE, CUBE_MASS = 0.057, 0.09  # edge length and mass of a magic cube

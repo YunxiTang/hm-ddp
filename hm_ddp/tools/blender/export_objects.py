@@ -17,8 +17,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from export_scenes import pose
-from hm_ddp.examples import hammer as H
-from hm_ddp.examples import retarget_hand as R
+from hm_ddp.examples.contact import hammer as H
+from hm_ddp.examples.contact import retarget_hand as R
 
 GREEN, YELLOW = [0.1, 0.8, 0.2], [0.95, 0.92, 0.05, 1]
 

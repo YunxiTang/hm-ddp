@@ -1,8 +1,8 @@
 import numpy as np
 
 from hm_ddp import MujocoCPU
-from hm_ddp.examples import push_t
-from hm_ddp.examples.hand_tasks import rollout
+from hm_ddp.examples.contact import push_t
+from hm_ddp.examples.contact.hand_tasks import rollout
 
 
 def test_coverage():

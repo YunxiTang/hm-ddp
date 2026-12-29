@@ -3,9 +3,9 @@ import numpy as np
 import pytest
 
 from hm_ddp import HMDDP, MujocoCPU, Options
-from hm_ddp.examples.humanoid import FEET, g1
-from hm_ddp.examples.retarget import CLIPS, GRIP, STEPS, SIDES, errors, footsteps, perform, plan, recording, retarget_problem, runs, track
-from hm_ddp.examples.uncertainty import different_robot
+from hm_ddp.examples.optimize.humanoid import FEET, g1
+from hm_ddp.examples.optimize.retarget import CLIPS, GRIP, STEPS, SIDES, errors, footsteps, perform, plan, recording, retarget_problem, runs, track
+from hm_ddp.examples.optimize.uncertainty import different_robot
 
 
 @pytest.fixture(scope="module")

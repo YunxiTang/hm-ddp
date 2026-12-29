@@ -1,7 +1,7 @@
 import numpy as np
 
-from hm_ddp.examples import humanoid
-from hm_ddp.examples.uncertainty import Noise, NoisySensor, different_robot
+from hm_ddp.examples.optimize import humanoid
+from hm_ddp.examples.optimize.uncertainty import Noise, NoisySensor, different_robot
 from hm_ddp.statespace import StateSpace
 
 

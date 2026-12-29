@@ -2,9 +2,9 @@ import numpy as np
 import pytest
 
 from hm_ddp import MujocoCPU
-from hm_ddp.examples import backflip as B
-from hm_ddp.examples.humanoid import g1
-from hm_ddp.examples.systems import replay
+from hm_ddp.examples.optimize import backflip as B
+from hm_ddp.examples.optimize.humanoid import g1
+from hm_ddp.examples.optimize.systems import replay
 
 
 def test_sketch_turns_once_in_the_air():

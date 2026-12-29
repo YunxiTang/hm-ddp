@@ -13,7 +13,7 @@ import time
 import numpy as np
 
 from hm_ddp import MujocoCPU
-from hm_ddp.examples import retarget as R
+from hm_ddp.examples.optimize import retarget as R
 from hm_ddp.statespace import StateSpace
 
 

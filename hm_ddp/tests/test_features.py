@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem
-from hm_ddp.examples import systems
-from hm_ddp.examples.planar_quadrotor import initial_guess, make_model, make_problem
+from hm_ddp.examples.optimize import systems
+from hm_ddp.examples.optimize.planar_quadrotor import initial_guess, make_model, make_problem
 
 # A cart pushed by a motor whose force lags behind the command by 0.2 s, and a free ball
 # that makes the state differ from its tangent vector.

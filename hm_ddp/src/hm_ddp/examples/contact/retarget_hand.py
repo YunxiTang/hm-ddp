@@ -1,6 +1,6 @@
 """The Sharpa Wave hand repeats a recorded human hand: it lifts a cup, tilts it to pour and sets it down.
 
-    uv run python -m hm_ddp.examples.retarget_hand --video videos/sharpa_pour.mp4
+    uv run python -m hm_ddp.examples.contact.retarget_hand --video videos/sharpa_pour.mp4
 
 The recording is the example demo of DexRetargetBench (https://dexretargetbench.github.io/), a sequence
 of TACO: the pose of the cup and of the right hand at 30 Hz, see ``assets/taco/SOURCE.md``. The robot is
@@ -28,11 +28,11 @@ from scipy.spatial.transform import Rotation, Slerp
 
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem
 from hm_ddp.dynamics import central_difference
-from hm_ddp.examples.inhand import HAND
+from hm_ddp.examples.contact.inhand import HAND
 from hm_ddp.examples.video import add_geom, save_video
 from hm_ddp.statespace import StateSpace
 
-DEMO = Path(__file__).parent / "assets" / "taco" / "seq_20230930_121"
+DEMO = Path(__file__).parents[1] / "assets" / "taco" / "seq_20230930_121"
 DT = 0.01  # s, one control
 SUB = 3  # simulation steps for each control: at 10 ms this hand and cup can blow up, the benchmark uses 1/300 s
 WRIST = np.array([[0, -1, 0], [0, 0, 1], [-1, 0, 0]], float)  # columns: the human wrist's axes in the robot wrist's frame

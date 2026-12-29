@@ -23,7 +23,7 @@ import mujoco
 import numpy as np
 
 from hm_ddp import HMDDP, MujocoCPU
-from hm_ddp.examples import systems
+from hm_ddp.examples.optimize import systems
 
 # (number of strobe frames, frame fraction range) per system
 STROBE = {
@@ -75,7 +75,7 @@ def solve(name):
 
 
 def g1_walk():
-    from hm_ddp.examples import humanoid as h
+    from hm_ddp.examples.optimize import humanoid as h
 
     model, p, xs, us = h.walk_problem(8, 0.25)
     robot = h.different_robot(h.g1(soft=False, timestep=0.002), "torso_link", 0, 1, 1)
@@ -90,7 +90,7 @@ def g1_walk():
 
 def mpc_trot():
     from hm_ddp import MPC
-    from hm_ddp.examples.mpc_trot import fine_plant, simulate
+    from hm_ddp.examples.optimize.mpc_trot import fine_plant, simulate
 
     model, p, *_ = systems.trot_problem(com=1.2, steps=6)
     dyn = MujocoCPU(model, central=False)
@@ -101,7 +101,7 @@ def mpc_trot():
 
 
 def sharpa_cube():
-    from hm_ddp.examples import inhand
+    from hm_ddp.examples.contact import inhand
 
     r = inhand.solve(inhand.TARGETS["left"])[0]
     angle = r.errors[0]  # to the target [deg]
@@ -141,10 +141,10 @@ def key_frames(model, xs, window=40, most=5, gap=0):
 
 
 def g1_clip(clip):
-    """G1 performs a retargeted clip of ``examples/retarget.py`` under MPC."""
-    from hm_ddp.examples.humanoid import g1
-    from hm_ddp.examples.retarget import DANCES, GRIP, errors, perform, plan, retarget_problem
-    from hm_ddp.examples.uncertainty import different_robot
+    """G1 performs a retargeted clip of ``examples/optimize/retarget.py`` under MPC."""
+    from hm_ddp.examples.optimize.humanoid import g1
+    from hm_ddp.examples.optimize.retarget import DANCES, GRIP, errors, perform, plan, retarget_problem
+    from hm_ddp.examples.optimize.uncertainty import different_robot
 
     model = different_robot(g1(), "torso_link", friction=GRIP)
     _, p, ref, _ = retarget_problem(clip, model=model)

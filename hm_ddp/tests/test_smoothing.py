@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from hm_ddp import MujocoCPU, Smoothed
-from hm_ddp.examples import push, systems
-from hm_ddp.examples.planar_quadrotor import make_model
+from hm_ddp.examples.optimize import push, systems
+from hm_ddp.examples.optimize.planar_quadrotor import make_model
 from hm_ddp.smoothing import METHODS
 
 

@@ -1,6 +1,6 @@
 """ANYmal C trots under model predictive control and recovers from pushes.
 
-    uv run python -m hm_ddp.examples.mpc_trot --push 0 40 --video mpc.mp4
+    uv run python -m hm_ddp.examples.optimize.mpc_trot --push 0 40 --video mpc.mp4
 
 The simulated robot runs at a 2 ms step, while the plans use 10 ms. A plan only takes
 effect one planning period after the measurement it is based on, or later if computing
@@ -16,7 +16,7 @@ import mujoco
 import numpy as np
 
 from hm_ddp import MPC, MujocoCPU
-from hm_ddp.examples.systems import LEG_TORQUE, trot_problem
+from hm_ddp.examples.optimize.systems import LEG_TORQUE, trot_problem
 from hm_ddp.examples.video import push_arrows, save_video
 
 

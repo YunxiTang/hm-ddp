@@ -385,10 +385,10 @@ from the measured state, again and again:
   contacts differ from the planned ones). Between plans the robot applies
   $u = \bar u_t + K_t (x \ominus \bar x_t)$.
 
-The examples build on this: ANYmal trotting (`examples/mpc_trot.py`) and the Unitree G1
-(`examples/humanoid.py`), where a linear-inverted-pendulum capture-point rule moves the
-footholds at every plan (`examples/stepping.py`) and capsule constraints keep the limbs
-apart (`examples/limbs.py`). These are applications of the solver, not part of it.
+The examples build on this: ANYmal trotting (`examples/optimize/mpc_trot.py`) and the Unitree G1
+(`examples/optimize/humanoid.py`), where a linear-inverted-pendulum capture-point rule moves the
+footholds at every plan (`examples/optimize/stepping.py`) and capsule constraints keep the limbs
+apart (`examples/optimize/limbs.py`). These are applications of the solver, not part of it.
 
 ## 10. Default options
 
@@ -443,7 +443,7 @@ the current state $x$, one search
 This is predictive sampling with a round or two of a cross-entropy-like update. Every random
 number comes from one generator, so a seed gives the same motion again.
 
-| | Walk (`examples/quadruped_walk.py`) | Cube (`examples/inhand.py`) |
+| | Walk (`examples/contact/quadruped_walk.py`) | Cube (`examples/contact/inhand.py`) |
 | --- | --- | --- |
 | candidates $n$ | 1,024 | 512 |
 | horizon $T$, knots $K$ | 0.4 s, 4 | 0.5 s, 5 |
@@ -492,7 +492,7 @@ so a solver that follows derivatives is drawn there and gets stuck.
    Contacts may change. It ends where it gets stuck, after seconds, often with gaps left. It uses
    softer friction (`impratio` 45), because it gets stuck early with stiff friction.
 2. The second solve uses `impratio` 100 and keeps the contact pattern of that motion
-   (`ContactPattern` in `examples/systems.py`): for each foot and time step the distance to the
+   (`ContactPattern` in `examples/optimize/systems.py`): for each foot and time step the distance to the
    floor keeps its sign, with 0.1 mm to spare. This is a path constraint, and the motion may break
    it at first: the free solve often ends with a foot within nanometres of the switch, and the
    penalty then moves it away. `Problem.inside` also refuses every step in which a foot crosses the

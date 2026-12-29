@@ -1,7 +1,7 @@
 """Unitree G1 walks: a plan for the whole motion, or model predictive control.
 
-    uv run python -m hm_ddp.examples.humanoid --push 0 20 --video videos/g1_mpc.mp4
-    uv run python -m hm_ddp.examples.humanoid --plan --video videos/g1_plan.mp4
+    uv run python -m hm_ddp.examples.optimize.humanoid --push 0 20 --video videos/g1_mpc.mp4
+    uv run python -m hm_ddp.examples.optimize.humanoid --plan --video videos/g1_plan.mp4
 
 As for the trot in ``systems.py``, the timing, footholds and a kinematic sketch are
 given, and the torques, contact forces and actual motion are optimized. The controller
@@ -16,15 +16,15 @@ import mujoco
 import numpy as np
 
 from hm_ddp import HMDDP, MPC, MujocoCPU, Options, Problem
-from hm_ddp.examples.limbs import LimbDistances
-from hm_ddp.examples.mpc_trot import simulate
-from hm_ddp.examples.stepping import Gait, Stepper, StepMPC
-from hm_ddp.examples.systems import bounds, replay
-from hm_ddp.examples.uncertainty import NoisySensor, different_robot
+from hm_ddp.examples.optimize.limbs import LimbDistances
+from hm_ddp.examples.optimize.mpc_trot import simulate
+from hm_ddp.examples.optimize.stepping import Gait, Stepper, StepMPC
+from hm_ddp.examples.optimize.systems import bounds, replay
+from hm_ddp.examples.optimize.uncertainty import NoisySensor, different_robot
 from hm_ddp.examples.video import push_arrows, save_video
 from hm_ddp.statespace import StateSpace, quat_log, quat_mul
 
-G1 = Path(__file__).parent / "assets" / "unitree_g1" / "g1.xml"
+G1 = Path(__file__).parents[1] / "assets" / "unitree_g1" / "g1.xml"
 FEET = ("left_foot", "right_foot")
 SOLE = 0.035  # x of the middle of the four contact points, in the foot frame
 KNEE_BEND = 0.5  # rad, in the initial guess for the inverse kinematics

@@ -1,6 +1,6 @@
 """Unitree G1 repeats a recorded human motion.
 
-    uv run python -m hm_ddp.examples.retarget squat --video videos/g1_squat.mp4
+    uv run python -m hm_ddp.examples.optimize.retarget squat --video videos/g1_squat.mp4
 
 Three stages: ``fit`` matches the poses frame by frame and ignores all forces. ``plan``
 turns that sketch into a motion that the dynamics, the contacts and the torque, joint and
@@ -17,14 +17,14 @@ import mujoco
 import numpy as np
 
 from hm_ddp import HMDDP, MPC, MujocoCPU, Options, Problem
-from hm_ddp.examples.humanoid import FEET, SOLE, Kinematics, g1, limb_distances, limb_limits, pendulum
-from hm_ddp.examples.mpc_trot import simulate
-from hm_ddp.examples.systems import bounds
-from hm_ddp.examples.uncertainty import different_robot
+from hm_ddp.examples.optimize.humanoid import FEET, SOLE, Kinematics, g1, limb_distances, limb_limits, pendulum
+from hm_ddp.examples.optimize.mpc_trot import simulate
+from hm_ddp.examples.optimize.systems import bounds
+from hm_ddp.examples.optimize.uncertainty import different_robot
 from hm_ddp.examples.video import add_geom, push_arrows, save_video
 from hm_ddp.statespace import StateSpace, quat_log
 
-DATA = Path(__file__).parent / "assets" / "cmu_mocap"
+DATA = Path(__file__).parents[1] / "assets" / "cmu_mocap"
 # Recording, start and end [s], and the direction that the person faces [deg]
 CLIPS = {"squat": ("13_29", 31.4, 34.8, 0), "reach_down": ("13_29", 15.2, 18.1, 0), "twist": ("13_29", 4.0, 7.8, 0),
          "golf": ("64_01", 0.3, 4.0, 89),

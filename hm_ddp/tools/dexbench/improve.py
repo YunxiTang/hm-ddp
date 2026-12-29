@@ -1,4 +1,4 @@
-"""HM-iLQR on a searched motion along a recording, from its end backwards, as in hm_ddp/examples/hand_tasks.py."""
+"""HM-iLQR on a searched motion along a recording, from its end backwards, as in hm_ddp/examples/contact/hand_tasks.py."""
 import sys, time, numpy as np, track, bench as B
 from dataclasses import replace
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem

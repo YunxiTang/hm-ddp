@@ -36,3 +36,26 @@ The simulation waits for the controller, so nothing here runs in real time.
 
 The benchmark supports only Linux on x86_64, so prepare the tasks and run `official.sh` there. We have run these tools only on
 Linux. On a Mac, the others need only a prepared task and the `h2r-bench` folder for its reader, but that is untested.
+
+## Learning the corrections
+
+`learn/` trains a policy that corrects planned commands, after [LeanRetarget](https://arxiv.org/abs/2612.40583), for tasks
+with one hand and one object. The method is theirs in outline; the differences are the hand motion with palm contact, the
+finger forces in the commands, and HM-iLQR for the commands. The policy is trained with the authors' code of
+[FlashSAC](https://github.com/Holiday-Robot/FlashSAC) (MIT), which is not included:
+
+```sh
+git clone https://github.com/Holiday-Robot/FlashSAC && export FLASHSAC=$PWD/FlashSAC   # tested with 87edc90
+sh tools/dexbench/learn/run.sh $TASK out/learn 14
+```
+
+| File | Content |
+|---|---|
+| `learn/hand.py` | The hand's motion for the whole recording, by geometry alone, smoothed |
+| `learn/commands.py` | The finger forces that carry the object, and HM-iLQR for the commands with which the hand follows its motion |
+| `learn/env.py` | The simulation on the GPU: what the policy sees, the reward, and where attempts start and end |
+| `learn/agent.py`, `learn/train.py` | FlashSAC, starting from no correction, and the training. It is judged in the exact model |
+| `learn/replay.py` | The policy in ordinary MuJoCo |
+
+Training takes at most 30 minutes by default, and needs an NVIDIA GPU; we used an RTX 4060 laptop GPU with 8 GB. There are no
+pushes in the training or in the check, so these are not benchmark scores.

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from hm_ddp.examples import quadruped_walk as W
-from hm_ddp.examples.systems import anymal
+from hm_ddp.examples.contact import quadruped_walk as W
+from hm_ddp.examples.optimize.systems import anymal
 
 
 def test_footholds_keep_steps_and_drop_noise():
@@ -56,7 +56,7 @@ def test_settled_leaves_out_the_steps_next_to_a_change():
 
 def test_no_slip_constraint():
     from hm_ddp import MujocoCPU, Problem
-    from hm_ddp.examples.systems import FEET, NoSlip, quadruped
+    from hm_ddp.examples.optimize.systems import FEET, NoSlip, quadruped
 
     model, p, xs, us, _ = quadruped()
     rng, N, dyn = np.random.default_rng(0), 6, MujocoCPU(model, nthread=2)
@@ -75,7 +75,7 @@ def test_no_slip_constraint():
 
 def test_contact_pattern_constraint():
     from hm_ddp import MujocoCPU, Problem
-    from hm_ddp.examples.systems import FEET, ContactPattern, quadruped
+    from hm_ddp.examples.optimize.systems import FEET, ContactPattern, quadruped
 
     model, p, xs, us, _ = quadruped()
     rng, N, dyn = np.random.default_rng(0), 6, MujocoCPU(model, nthread=2)
@@ -103,7 +103,7 @@ def test_contact_pattern_constraint():
 
 
 def test_blocking_contacts_are_switched():
-    from hm_ddp.examples.systems import FEET, ContactPattern, quadruped
+    from hm_ddp.examples.optimize.systems import FEET, ContactPattern, quadruped
 
     model, _, xs, _, _ = quadruped()
     x = xs[:9].copy()
