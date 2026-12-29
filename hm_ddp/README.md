@@ -18,7 +18,7 @@ place of their augmented Lagrangian (AL) and relaxed-barrier stages.
 In the videos, green is the goal, red arrows are pushes, and the skeleton is the recorded person
 (blue: left side, orange: right side).
 The full videos are in `videos/`. [`both`](#solution-and-mpc-run-of-each-task) adds two for each task:
-`TASK_opt.mp4`, the solved trajectory, and `TASK_mpc.mp4`, the MPC run.
+`TASK_opt.mp4`, the solved trajectory, and `TASK_mpc.mp4`, the MPC run. All of them are in the repository.
 
 ## Setup
 
@@ -32,7 +32,11 @@ uv run pytest
 ```
 
 If the shell sets `PYTHONPATH` (ROS does), run `env -u PYTHONPATH uv run pytest`, or pytest loads
-plugins of the other Python and stops. Without a display, set `MUJOCO_GL=egl` for the videos.
+plugins of the other Python and stops. On Linux without a display, set `MUJOCO_GL=egl` for the videos.
+
+**On a Mac**, `brew install uv ffmpeg` first. It needs an M-series chip and macOS 12 or later: some locked packages
+have no version for Intel Macs. Leave `MUJOCO_GL` unset. Only the CPU backend is useful there, since Warp needs an
+NVIDIA GPU. The random searches can find other motions than on Linux, even with the same seed.
 
 
 <details>
@@ -441,6 +445,21 @@ bowl). For the others it was not used, or gave a motion that lost the tool. The 
 - The controller does not run in real time: the simulation waits for it.
 - Before the final motions, weaker ones of some tasks failed the official test.
 - `results/dexbench_TASK_opt.npz` is the solved motion, `_mpc.npz` the ten official runs at 30 Hz.
+- The videos `videos/dexbench_*.mp4` show the robot only, not the recorded human.
+
+**Turning an object in one hand (in progress).** The benchmark also has ten motions of 20 s from the
+[DexterHand](https://huggingface.co/datasets/pku-mocca/DexterHand) dataset (DexterCap, Apache 2.0; motions retargeted to
+the robot), in which the left hand keeps turning an object. The search found whole motions within the benchmark's error
+limits for eight of them, in simulation without pushes. Only two have official runs so far:
+
+| Task | `_mpc` result |
+|---|---|
+| `plate_00_29910` | official, 10 of 10 runs pass |
+| `cuboid_01_5880` | official, 9 of 10 runs pass |
+| `ring_00_11700`, `ring_00_7440` | one run of our own test, not official |
+| `cuboid_00_16200`, `cuboid_02_4890`, `cylinder_00_15030`, `prism_00_5640` | none yet, only the solved motion |
+
+Two motions are not solved: `cuboid_01_35430` and `plate_00_12810`.
 
 ## Quadruped: ANYmal C
 
@@ -867,7 +886,7 @@ them, the feedback gains.
   Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
 - [Push-T](#push-t) and [seven hand tasks](#seven-objects-solved-as-one-motion) have both, but a search follows
   the solution instead of `MPC`.
-- The ten tasks of [DexRetargetBench](#dexretargetbench) have both, from `tools/dexbench`, not from `both`.
+- The ten TACO tasks of [DexRetargetBench](#dexretargetbench) have both, from `tools/dexbench`, not from `both`; of its DexterHand tasks, four have both.
 - `sharpa_pour` only has `_mpc`: it runs in closed loop, with a search and HM-iLQR over short windows. A solve of the whole cup motion, started from the closed-loop
   run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
   from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost.

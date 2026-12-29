@@ -33,3 +33,6 @@ $HERE/official.sh $TASK $SPEC motion_g.npz out/official 14 0,1,2,3,4,5,6,7,8,9  
 
 `server.py`, `official2qs.py` and `film.py` need `$H2R_BENCH/packages/h2r-io/src` in `PYTHONPATH`.
 The simulation waits for the controller, so nothing here runs in real time.
+
+The benchmark supports only Linux on x86_64, so prepare the tasks and run `official.sh` there. We have run these tools only on
+Linux. On a Mac, the others need only a prepared task and the `h2r-bench` folder for its reader, but that is untested.
