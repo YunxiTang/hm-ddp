@@ -861,23 +861,36 @@ This setup did not solve `cuboid_01_35430`; its files come from another version 
 within the limits. Neither version is in this repository yet. Earlier motions of `plate_00_29910` and `cuboid_01_5880`,
 which are in the git history, passed 10 and 9 of 10 official runs with pushes; the present ones have no official runs.
 
-**Learning the corrections (in progress).** Where the search is not enough, a policy can learn small corrections to planned
+**Learning the corrections.** Where the search is not enough, a policy can learn small corrections to planned
 commands, as in [LeanRetarget](https://arxiv.org/abs/2612.40583). The hand motion comes from the recording and is
 smoothed, HM-iLQR computes the commands that make the hand follow it, and
-[FlashSAC](https://github.com/Holiday-Robot/FlashSAC) trains the policy in MuJoCo Warp. So far this has solved
-all three motions tried: `cuboid_01_35430`, which the search setup above did not solve, and the two where the
-controller drops the object:
+[FlashSAC](https://github.com/Holiday-Robot/FlashSAC) trains the policy in MuJoCo Warp. All ten motions use the same
+setup. Each policy is then run eight times in normal MuJoCo:
 
-| Task | Whole motions, normal MuJoCo | Mean error | Largest error | Simulated control steps | Training |
-|---|---|---|---|---|---|
-| `cuboid_01_35430` | 8 of 8 | 9 mm, 9° | 38 mm, 24° | 46 million | 10 min |
-| `cuboid_00_16200` | 8 of 8 | 2 mm, 5° | 12 mm, 22° | 70 million | 20 min |
-| `ring_00_7440` | 8 of 8 | 7 mm, 11° | 23 mm, 25° | 22 million | 10 min |
+| Task | Whole motions | Mean error | Largest error | Simulated control steps | Training | Without the policy |
+|---|---|---|---|---|---|---|
+| `plate_00_12810` | 7 of 8 | 3 mm, 5° | 9 mm, 22° | 80 million | 23 min | 0 of 8, fails after 1.1–2.6 s |
+| `plate_00_29910` | 8 of 8 | 2 mm, 6° | 9 mm, 19° | 37 million | 8 min | 0 of 8, 1.5 s |
+| `cuboid_02_4890` | 8 of 8 | 1 mm, 3° | 7 mm, 11° | 157 million | 30 min | 0 of 8, 0.9–1.0 s |
+| `cylinder_00_15030` | 8 of 8 | 4 mm, 9° | 15 mm, 23° | 25 million | 5 min | 0 of 8, 0.9 s |
+| `prism_00_5640` | 8 of 8 | 2 mm, 5° | 8 mm, 23° | 51 million | 10 min | 0 of 8, 0.7 s |
+| `ring_00_11700` | 7 of 8 | 4 mm, 13° | 12 mm, 22° | 24 million | 5 min | 0 of 8, 0.8 s |
+| `ring_00_7440` | 8 of 8 | 7 mm, 11° | 23 mm, 25° | 22 million | 10 min | 0 of 8, 0.7–2.5 s |
+| `cuboid_00_16200` | 8 of 8 | 2 mm, 5° | 12 mm, 22° | 70 million | 20 min | 0 of 8, 1.2 s |
+| `cuboid_01_5880` | 8 of 8 | 5 mm, 9° | 18 mm, 29° | 27 million | 5 min | 0 of 8, 2.0 s |
+| `cuboid_01_35430` | 8 of 8 | 9 mm, 9° | 38 mm, 24° | 46 million | 10 min | 0 of 8, 1.3–1.4 s |
 
-Each is one training run on an RTX 4060 laptop GPU. The errors are those of the first of the eight runs. The others start with
-slightly different finger angles. There are no pushes, so these are not benchmark results either. The other seven motions are
-being trained. The code is in [`tools/dexbench/learn/`](tools/dexbench/README.md#learning-the-corrections). The first of
-the eight runs is in `results/hm_ilqr_rl/`, and the videos are in `videos/hm_ilqr_rl/`.
+A motion is whole when the object stays within 5 cm and 30° of the recording for all 20 s. The errors are those of the
+first of the eight runs; the others start with slightly different finger angles. Each row is one training run on an
+RTX 4060 laptop GPU, and some of them shared the computer with other work, so the times are rough.
+
+The last column replays the same HM-iLQR commands with the corrections set to zero. HM-iLQR computes them for the hand
+alone, without the object, and nothing reacts to the object during the replay. It shows that the corrections are needed;
+it is not a test of HM-iLQR planning the hand and the object together.
+
+There are no pushes, so these are not benchmark results either. The code is in
+[`tools/dexbench/learn/`](tools/dexbench/README.md#learning-the-corrections). The first of the eight runs is in
+`results/hm_ilqr_rl/`, and the videos are in `videos/hm_ilqr_rl/`.
 
 ## Walk without a step schedule (experimental)
 
