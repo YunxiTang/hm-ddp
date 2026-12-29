@@ -1,7 +1,7 @@
 """Unitree G1 does a forward and a side flip, solved like the one in ``backflip.py``.
 
-    uv run python -m hm_ddp.examples.optimize.flips frontflip --video videos/g1_frontflip.mp4
-    uv run python -m hm_ddp.examples.optimize.flips sideflip --video videos/g1_sideflip.mp4
+    uv run python -m hm_ddp.examples.optimize.flips frontflip --video videos/hm_ilqr/g1_frontflip.mp4
+    uv run python -m hm_ddp.examples.optimize.flips sideflip --video videos/hm_ilqr/g1_sideflip.mp4
 
 Only the sketches differ. A forward flip is a backflip played backward. The side flip repeats a
 person in the CMU motion capture database (recording 90_08), who pushes off with one leg.

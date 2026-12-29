@@ -17,8 +17,15 @@ place of their augmented Lagrangian (AL) and relaxed-barrier stages.
 
 In the videos, green is the goal, red arrows are pushes, and the skeleton is the recorded person
 (blue: left side, orange: right side).
-The full videos are in `videos/`. [`both`](#solution-and-mpc-run-of-each-task) adds two for each task:
-`TASK_opt.mp4`, the solved trajectory, and `TASK_mpc.mp4`, the MPC run. All of them are in the repository.
+[`both`](#solution-and-mpc-run-of-each-task) makes two videos for each task: `TASK_opt.mp4`, the solved trajectory, and
+`TASK_mpc.mp4`, the MPC run. All full videos are in `videos/` and the motions in `results/`, both sorted by method:
+
+| Folder | Method | Content |
+|---|---|---|
+| `hm_ilqr/` | HM-iLQR alone | All tasks of [part 1](#part-1-hm-ilqr-is-enough) |
+| `search_hm_ilqr/` | A search, then HM-iLQR | Push-T, the walk without a step schedule, the Sharpa hand with its cup, and four TACO tasks (pouring, teapot, two bowls, spatula and bowl) |
+| `search/` | A search alone | The other six TACO tasks and the ten in-hand motions |
+| `hm_ilqr_rl/` | Commands from HM-iLQR, corrected by a learned policy | In-hand motions, `TASK_rl` |
 
 ## Setup
 
@@ -27,7 +34,7 @@ cd hm_ddp
 uv sync
 uv run python -m hm_ddp.examples.optimize.planar_quadrotor --plot quad.png
 uv run python -m hm_ddp.examples.optimize.systems quadruped --film quadruped.png
-uv run python -m hm_ddp.examples.optimize.systems quadruped --video videos/quadruped.mp4  # needs ffmpeg
+uv run python -m hm_ddp.examples.optimize.systems quadruped --video videos/hm_ilqr/quadruped.mp4  # needs ffmpeg
 uv run pytest
 ```
 
@@ -171,7 +178,7 @@ the stiff friction takes longer still.
 ### Trot under MPC
 
 ```sh
-uv run python -m hm_ddp.examples.optimize.mpc_trot --push 0 40 --video videos/mpc_trot.mp4
+uv run python -m hm_ddp.examples.optimize.mpc_trot --push 0 40 --video videos/hm_ilqr/mpc_trot.mp4
 ```
 
 This trots ANYmal C with a 0.4 s window, replanning every 20 ms. The robot is simulated
@@ -198,7 +205,7 @@ perfectly, and the step schedule stays fixed.
 </table>
 
 ```sh
-uv run python -m hm_ddp.examples.optimize.humanoid --push 0 40 --video videos/g1_mpc.mp4
+uv run python -m hm_ddp.examples.optimize.humanoid --push 0 40 --video videos/hm_ilqr/g1_mpc.mp4
 ```
 
 G1 has 29 motors, 70 state dimensions and four contact points per foot. It walks 1.75 m
@@ -244,7 +251,7 @@ when every plan took 30 ms, and 5 of 16 at 40 ms.
 
 ```sh
 uv run python -m hm_ddp.examples.optimize.humanoid --push 0 20 --noise 1 --payload 3 --floor 0.6 \
-    --strength 0.9 --video videos/g1_errors.mp4
+    --strength 0.9 --video videos/hm_ilqr/g1_errors.mp4
 ```
 
 The controller can get a noisy state estimate that drifts, and the simulated robot can
@@ -539,7 +546,7 @@ DexRetargetBench.
 ## Turning a cube in the hand
 
 ```sh
-uv run python -m hm_ddp.examples.contact.inhand left right forward back roll --video videos/sharpa_cube.mp4
+uv run python -m hm_ddp.examples.contact.inhand left right forward back roll --video videos/search_hm_ilqr/sharpa_cube.mp4
 ```
 
 A Sharpa Wave hand (22 joints, from MuJoCo Menagerie, `examples/assets/sharpa_wave`, Apache 2.0)
@@ -585,7 +592,7 @@ From the same 9 states near the target:
 ## Moving the grip along a hammer
 
 ```sh
-uv run python -m hm_ddp.examples.contact.hammer --video videos/sharpa_hammer.mp4
+uv run python -m hm_ddp.examples.contact.hammer --video videos/search_hm_ilqr/sharpa_hammer.mp4
 ```
 
 The same hand holds a 34 cm, 0.4 kg claw hammer in a fist around the end of its handle, and passes
@@ -625,7 +632,7 @@ before they have closed.
 
 ```sh
 uv run python -m hm_ddp.examples.both sharpa_phone sharpa_balls sharpa_marker sharpa_egg sharpa_ball sharpa_cube sharpa_hammer
-uv run python -m hm_ddp.examples.contact.hand_tasks egg --video videos/egg.mp4   # one task, only the solution
+uv run python -m hm_ddp.examples.contact.hand_tasks egg --video videos/search_hm_ilqr/egg.mp4   # one task, only the solution
 ```
 
 The same hand turns a phone-sized box over, lets two balls trade places in the palm, and turns a
@@ -686,7 +693,7 @@ grasp with quicker ones.
 ## Push-T
 
 ```sh
-uv run python -m hm_ddp.examples.contact.push_t --start 5 --video videos/push_t.mp4   # only the solution
+uv run python -m hm_ddp.examples.contact.push_t --start 5 --video videos/search_hm_ilqr/push_t.mp4   # only the solution
 uv run python -m hm_ddp.examples.both push_t                                  # and the run that follows it
 ```
 
@@ -726,7 +733,7 @@ every 50 ms. From 8 random starts:
 ## Repeating a human hand
 
 ```sh
-uv run python -m hm_ddp.examples.contact.retarget_hand --video videos/sharpa_pour.mp4
+uv run python -m hm_ddp.examples.contact.retarget_hand --video videos/search_hm_ilqr/sharpa_pour.mp4
 ```
 
 The hand repeats a recording of a human who lifts a cup by 6 cm, tilts it to pour and sets it down
@@ -829,8 +836,8 @@ bowl). For the others it was not used, or gave a motion that lost the tool. The 
 - The motions were picked with our own push tests. The final picks used other random seeds than the official ones.
 - The controller does not run in real time: the simulation waits for it.
 - Before the final motions, weaker ones of some tasks failed the official test.
-- `results/dexbench_TASK_opt.npz` is the solved motion, `_mpc.npz` the ten official runs at 30 Hz (for the DexterHand tasks below, one run of our own).
-- The videos `videos/dexbench_*.mp4` show the robot on the left, and on the right the recorded objects with the human hands drawn as skeletons.
+- `dexbench_TASK_opt.npz` is the solved motion, `_mpc.npz` the ten official runs at 30 Hz (for the DexterHand tasks below, one run of our own).
+- The videos `dexbench_*.mp4` show the robot on the left, and on the right the recorded objects with the human hands drawn as skeletons.
 
 **Turning an object in one hand (in progress).** The benchmark also has ten motions of 20 s from the
 [DexterHand](https://huggingface.co/datasets/pku-mocca/DexterHand) dataset (DexterCap, Apache 2.0; motions retargeted to
@@ -869,7 +876,8 @@ controller drops the object:
 
 Each is one training run on an RTX 4060 laptop GPU. The errors are those of the first of the eight runs. The others start with
 slightly different finger angles. There are no pushes, so these are not benchmark results either. The other seven motions are
-being trained. The code is in [`tools/dexbench/learn/`](tools/dexbench/README.md#learning-the-corrections).
+being trained. The code is in [`tools/dexbench/learn/`](tools/dexbench/README.md#learning-the-corrections). The first of
+the eight runs is in `results/hm_ilqr_rl/`, and the videos are in `videos/hm_ilqr_rl/`.
 
 ## Walk without a step schedule (experimental)
 
@@ -887,8 +895,8 @@ step. MuJoCo switches a contact force on at once, and
 without the second solve the solver gets stuck on such a switch (section 11 of
 [docs/algorithm.md](docs/algorithm.md)). If the search dragged a foot by more than 15 cm, a simple
 rule adds a step for it, at a time when few other feet are in the air. In
-`videos/quadruped_walk_improved.mp4`, from an earlier version of the refinement, the dots mark where
-each foot touched the floor. `videos/quadruped_walk.mp4` is from an early prototype.
+`videos/search_hm_ilqr/quadruped_walk_improved.mp4`, from an earlier version of the refinement, the dots mark where
+each foot touched the floor. `videos/search_hm_ilqr/quadruped_walk.mp4` is from an early prototype.
 
 - 9 of 10 seeds that were not used during development (60 to 69) give a valid walk, all but 68, and
   the feet slide 42 to 57 cm in total over the four feet, 47 cm in the median. Of the 18 seeds used
@@ -914,8 +922,8 @@ uv run python -m hm_ddp.examples.both acrobot g1_squat
 ```
 
 `both` solves a task, lets MPC execute the solution in a finer simulation, and saves both:
-`results/TASK_opt.npz` and `videos/TASK_opt.mp4` for the solved trajectory, and the same with `_mpc`
-for the execution. The files hold the states, the controls, the time step and, where the solver returns
+`results/METHOD/TASK_opt.npz` and `videos/METHOD/TASK_opt.mp4` for the solved trajectory, and the same with `_mpc`
+for the execution. METHOD is `hm_ilqr`, or `search_hm_ilqr` if a search comes first. The files hold the states, the controls, the time step and, where the solver returns
 them, the feedback gains.
 
 - All 37 solutions have been checked apart from the solver: every step follows from the one before

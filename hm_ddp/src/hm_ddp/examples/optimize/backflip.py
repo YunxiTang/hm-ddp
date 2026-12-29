@@ -1,6 +1,6 @@
 """Unitree G1 does a backflip: one trajectory optimization over the whole motion.
 
-    uv run python -m hm_ddp.examples.optimize.backflip --video videos/g1_backflip.mp4
+    uv run python -m hm_ddp.examples.optimize.backflip --video videos/hm_ilqr/g1_backflip.mp4
 
 The start is a sketch: a crouch, a push-off, a ballistic flight in a tuck and a landing, with
 poses from inverse kinematics. It breaks the laws of motion, above all at take-off and landing,

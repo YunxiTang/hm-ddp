@@ -3,9 +3,9 @@
     uv run python -m hm_ddp.examples.both acrobot g1_squat
     uv run python -m hm_ddp.examples.both --list
 
-For each task there are two results and two videos: ``results/TASK_opt.npz`` and
-``videos/TASK_opt.mp4`` with the trajectory that HM-iLQR solved, and the same with ``_mpc`` for the
-simulated robot that follows it with MPC. The files hold the states ``xs``, the controls ``us``,
+For each task there are two results and two videos: ``results/METHOD/TASK_opt.npz`` and
+``videos/METHOD/TASK_opt.mp4`` with the trajectory that HM-iLQR solved, and the same with ``_mpc`` for the
+simulated robot that follows it with MPC. METHOD is ``hm_ilqr``, or ``search_hm_ilqr`` if a search comes first. The files hold the states ``xs``, the controls ``us``,
 the time step ``dt`` and, for a solution, the feedback gains ``K`` if there are any. The Sharpa hand and
 Push-T follow their solutions with a search over small corrections instead (``follow``), and one task of the hand,
 ``sharpa_pour``, only has ``_mpc``.
@@ -33,14 +33,21 @@ AFTER = 1.0  # s that MPC goes on after the end of the solution, to show whether
 LATENCY = 0.03  # s, assumed planning time, so that the result does not depend on the computer's load
 
 
-def save(name, kind, model, xs, us, view, K=None, folder=ROOT, **video):
-    """Write ``results/name_kind.npz`` and ``videos/name_kind.mp4``. The solution of a motion tracking
-    clip and of the side flip is drawn next to the recorded person."""
-    results = Path(folder) / "results"
+def folders(name, folder):
+    """Where the results and the videos of a task go: a folder for each method."""
+    searched = name == "quadruped_walk" or name in SEARCHED or name in CLOSED_LOOP
+    results, videos = (Path(folder) / top / ("search_hm_ilqr" if searched else "hm_ilqr") for top in ("results", "videos"))
     results.mkdir(parents=True, exist_ok=True)
+    return results, videos
+
+
+def save(name, kind, model, xs, us, view, K=None, folder=ROOT, **video):
+    """Write ``name_kind.npz`` and ``name_kind.mp4`` into the folders of the method. The solution of a motion tracking
+    clip and of the side flip is drawn next to the recorded person."""
+    results, videos = folders(name, folder)
     gains = {} if K is None else {"K": K}
     np.savez_compressed(results / f"{name}_{kind}.npz", xs=xs, us=us, dt=model.opt.timestep, **gains)
-    filename = Path(folder) / "videos" / f"{name}_{kind}.mp4"
+    filename = videos / f"{name}_{kind}.mp4"
     if kind == "opt" and TASKS.get(name) is clip:
         retarget.save(model, xs, name.removeprefix("g1_"), filename)
     elif kind == "opt" and name == "g1_sideflip":
@@ -181,8 +188,7 @@ CLOSED_LOOP = {"sharpa_pour": cup}
 
 
 def run_closed_loop(name, threads, folder):
-    results, videos = Path(folder) / "results", Path(folder) / "videos"
-    results.mkdir(parents=True, exist_ok=True)
+    results, videos = folders(name, folder)
     xs, us, dt, worked = CLOSED_LOOP[name](threads, videos / f"{name}_mpc.mp4")
     np.savez_compressed(results / f"{name}_mpc.npz", xs=xs, us=us, dt=dt)
     print(f"{name}: closed loop {'done' if worked else 'FAILED'}, no solution of the whole motion", flush=True)
@@ -193,8 +199,7 @@ HANDS = {f"sharpa_{n}": n for n in hand_tasks.TASKS}
 
 def run_searched(name, threads, folder):
     """A task of ``hand_tasks.py`` or Push-T: the solution, and a finer simulation that follows it with a search."""
-    results, videos = Path(folder) / "results", Path(folder) / "videos"
-    results.mkdir(parents=True, exist_ok=True)
+    results, videos = folders(name, folder)
     start = time.perf_counter()
     if name == "push_t":
         opt = push_t.solve(threads=threads, verbose=True)

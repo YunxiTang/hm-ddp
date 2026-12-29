@@ -1,7 +1,7 @@
 """Unitree G1 walks: a plan for the whole motion, or model predictive control.
 
-    uv run python -m hm_ddp.examples.optimize.humanoid --push 0 20 --video videos/g1_mpc.mp4
-    uv run python -m hm_ddp.examples.optimize.humanoid --plan --video videos/g1_plan.mp4
+    uv run python -m hm_ddp.examples.optimize.humanoid --push 0 20 --video videos/hm_ilqr/g1_mpc.mp4
+    uv run python -m hm_ddp.examples.optimize.humanoid --plan --video videos/hm_ilqr/g1_plan.mp4
 
 As for the trot in ``systems.py``, the timing, footholds and a kinematic sketch are
 given, and the torques, contact forces and actual motion are optimized. The controller

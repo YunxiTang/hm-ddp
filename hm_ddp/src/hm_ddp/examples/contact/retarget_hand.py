@@ -1,6 +1,6 @@
 """The Sharpa Wave hand repeats a recorded human hand: it lifts a cup, tilts it to pour and sets it down.
 
-    uv run python -m hm_ddp.examples.contact.retarget_hand --video videos/sharpa_pour.mp4
+    uv run python -m hm_ddp.examples.contact.retarget_hand --video videos/search_hm_ilqr/sharpa_pour.mp4
 
 The recording is the example demo of DexRetargetBench (https://dexretargetbench.github.io/), a sequence
 of TACO: the pose of the cup and of the right hand at 30 Hz, see ``assets/taco/SOURCE.md``. The robot is

@@ -1,6 +1,6 @@
 """Unitree G1 repeats a recorded human motion.
 
-    uv run python -m hm_ddp.examples.optimize.retarget squat --video videos/g1_squat.mp4
+    uv run python -m hm_ddp.examples.optimize.retarget squat --video videos/hm_ilqr/g1_squat.mp4
 
 Three stages: ``fit`` matches the poses frame by frame and ignores all forces. ``plan``
 turns that sketch into a motion that the dynamics, the contacts and the torque, joint and

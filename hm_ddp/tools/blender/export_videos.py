@@ -2,7 +2,7 @@
 
     cd hm_ddp && uv run python tools/blender/export_videos.py OUTDIR [NAME ...]
 
-NAME is a file in results/ without its ending, such as g1_squat_mpc, or hero_<flip>: a row of G1s that
+NAME is a file in the folders of results/ without its ending, such as g1_squat_mpc, or hero_<flip>: a row of G1s that
 play one solved flip, each a little ahead of the one on its left, so that every frame shows the whole
 motion, from light (early) to full colour (late).
 Nothing is solved again. Writes OUTDIR/<name>.npz with the drawn geoms of each frame, their meshes and
@@ -199,9 +199,14 @@ def capture(model, frames, camera, out, decorate=None, fovy=45.0, colour=(1.0,))
     print(f"{out.stem}: {len(pos)} frames, {len(looks)} geoms", flush=True)
 
 
+def load(name):
+    """The saved run ``name``, from the folder of its method."""
+    return np.load(next((ROOT / "results").glob(f"*/{name}.npz")))
+
+
 def run(name, out):
     task, kind = name.rsplit("_", 1)
-    saved = np.load(ROOT / "results" / f"{name}.npz")
+    saved = load(name)
     xs, dt = saved["xs"], float(saved["dt"])
     model, camera, decorate = scene(task, kind, xs)
     steps = np.rint(np.arange(0, (len(xs) - 1) * dt + 1e-9, 1 / FPS) / dt).astype(int)
@@ -212,7 +217,7 @@ def run(name, out):
 
 def hero(flip, out):
     m = backflip.planning_model()
-    saved = np.load(ROOT / "results" / f"g1_{flip}_opt.npz")
+    saved = load(f"g1_{flip}_opt")
     q, dt, (azimuth, distance, gap) = saved["xs"][:, : m.nq].copy(), float(saved["dt"]), HERO[flip]
     along = 0 if azimuth == 90 else 1
     q[:, along] -= (q[0, along] + q[-1, along]) / 2
@@ -233,7 +238,7 @@ def main():
     p.add_argument("names", nargs="*", help="all by default")
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    runs = [f.stem for f in sorted((ROOT / "results").glob("*.npz")) if re.search("_(opt|mpc)$", f.stem)]
+    runs = [f.stem for f in sorted((ROOT / "results").glob("*/*.npz")) if re.search("^(?!dexbench).*_(opt|mpc)$", f.stem)]
     for name in args.names or [*(f"hero_{f}" for f in HERO), *runs]:
         hero(name.removeprefix("hero_"), args.out) if name.startswith("hero_") else run(name, args.out)
 
