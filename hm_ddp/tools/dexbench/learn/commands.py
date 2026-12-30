@@ -2,10 +2,10 @@
 import copy, pathlib, sys, time, numpy as np, mujoco
 from scipy.ndimage import gaussian_filter1d as gf
 from scipy.optimize import nnls
-sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); import beam, bench as B
+import task as B
 from hm_ddp import HMDDP, MujocoCPU, Options, Problem
 NEAR, MU, R = .008, .6, 20.  # a finger this near an object may push it [m]; friction used; weight on changes of the commands
-D = pathlib.Path(sys.argv[2]); T = beam.T2(sys.argv[1]); T.Q = np.load(D/"hand.npz")["Q"]; t0 = time.time(); m, N = T.m, T.b.N; free = copy.copy(m); free.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT); d = mujoco.MjData(free); nv, nu = m.nv, m.nu; Q = T.Q; ov = np.concatenate([np.arange(T.ov[p], T.ov[p]+6) for p in T.b.parts]); hv = np.setdiff1d(np.arange(nv), ov)
+D = pathlib.Path(sys.argv[2]); T = B.Task(sys.argv[1], run_ik=False); T.Q = np.load(D/"hand.npz")["Q"]; t0 = time.time(); m, N = T.m, T.b.N; free = copy.copy(m); free.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT); d = mujoco.MjData(free); nv, nu = m.nv, m.nu; Q = T.Q; ov = np.concatenate([np.arange(T.ov[p], T.ov[p]+6) for p in T.b.parts]); hv = np.setdiff1d(np.arange(nv), ov)
 V = np.zeros((N+1, nv))
 for t in range(N+1): a, b = max(t-1, 0), min(t+1, N); mujoco.mj_differentiatePos(m, V[t], (b-a)*B.DT, Q[a], Q[b])
 V = gf(V, 1.5, axis=0, mode="nearest"); A = np.gradient(V, B.DT, axis=0); load, closing, held = np.zeros((N+1, nv)), np.zeros((N+1, nv)), []

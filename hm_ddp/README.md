@@ -556,8 +556,8 @@ The current solver does find the side flip at its default speed.
 Here contacts have to be made and given up along the way: a finger lets go and grips again, a foot steps, a pusher
 changes sides. The solver follows gradients, which do not show it such a change. A [random search](#random-search) finds
 the contacts, and in most tasks HM-iLQR then improves the motion. That HM-iLQR alone fails has only been tried and
-written down for the [cup](#repeating-a-human-hand). The code is in `examples/contact/`, and in `tools/dexbench/` for
-DexRetargetBench.
+written down for the [cup](#repeating-a-human-hand). The code is in `examples/contact/`.
+The search for DexRetargetBench is only in the git history.
 
 <table>
   <tr>
@@ -863,8 +863,10 @@ The score is the area under the tracking curve (0 to 100), and the last column t
 
 A search finds a motion that holds up when the objects are nudged, and a sampling controller follows it in the
 benchmark's simulation. HM-iLQR refined the motions of four tasks (pouring, teapot, two bowls, spatula and
-bowl). For the others it was not used, or gave a motion that lost the tool. The code is in
-[`tools/dexbench`](tools/dexbench/README.md); the benchmark, TACO and MANO have to be installed separately.
+bowl). For the others it was not used, or gave a motion that lost the tool. The code is
+not in the current version; it is in the git history, at commit
+[7b1ca6c](https://github.com/YunxiTang/hm-ddp/tree/7b1ca6c/hm_ddp/tools/dexbench).
+The benchmark, TACO and MANO have to be installed separately.
 
 - These are ten chosen tasks, not a whole suite of the benchmark.
 - The motions were picked with our own push tests. The final picks used other random seeds than the official ones.
@@ -892,7 +894,7 @@ motion once, in our own test without pushes; none of these runs is official:
 | `ring_00_7440` | 7 mm, 12° | drops the object |
 
 This setup did not solve `cuboid_01_35430`; its files come from another version of the search, and there the object stays
-within the limits. Neither version is in this repository yet. Earlier motions of `plate_00_29910` and `cuboid_01_5880`,
+within the limits. Neither version is in this repository. Earlier motions of `plate_00_29910` and `cuboid_01_5880`,
 which are in the git history, passed 10 and 9 of 10 official runs with pushes; the present ones have no official runs.
 
 **Learning the corrections.** Where the search is not enough, a policy can learn small corrections to planned
@@ -982,7 +984,7 @@ them, the feedback gains.
   Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
 - [Push-T](#push-t) and [seven hand tasks](#seven-objects-solved-as-one-motion) have both, but a search follows
   the solution instead of `MPC`.
-- The ten TACO tasks of [DexRetargetBench](#dexretargetbench) have both, from `tools/dexbench`, not from `both`; so do its ten DexterHand tasks.
+- The ten TACO tasks of [DexRetargetBench](#dexretargetbench) have both, from code that is now only in the git history, not from `both`; so do its ten DexterHand tasks.
 - `sharpa_pour` only has `_mpc`: it runs in closed loop, with a search and HM-iLQR over short windows. A solve of the whole cup motion, started from the closed-loop
   run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
   from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost.
@@ -1120,7 +1122,7 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
 | `examples/video.py` | Video output |
 | `tools/blender/` | Blender (Cycles) snapshot renders of the examples ([README](tools/blender/README.md)) |
 | `tools/benchmark_gpu.py` | Times the parts of the solver on a GPU |
-| `tools/dexbench/` | Solves tasks of DexRetargetBench ([README](tools/dexbench/README.md)) |
+| `tools/dexbench/` | Learns corrections for in-hand tasks of DexRetargetBench ([README](tools/dexbench/README.md)) |
 | `tools/paper/` | Data and plots for the paper: each `*_data.py` runs examples and saves them, the matching `plot_*.py` draws the figures |
 | `docs/algorithm.md` | Description of the algorithm |
 

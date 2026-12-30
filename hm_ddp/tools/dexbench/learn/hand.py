@@ -1,9 +1,9 @@
 """hand.py TASK DIR: the robot hand's motion for the whole recording, by geometry alone: fingertips at the human's, palm and lower finger parts on the object where the human's are, nothing inside the objects. First frame by frame, then sweeps over all frames in which each is also tied to its neighbours, then one filter. Also saves the exact and the cheaper model."""
 import pathlib, sys, time, numpy as np, mujoco
 from scipy.ndimage import gaussian_filter1d as gf
-sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); import beam, quick, bench as B
+import task as B
 PASSES, SMOOTH = 12, 3.  # sweeps over all frames; width of the filter in frames of 10 ms
-T = beam.T2(sys.argv[1]); out_dir = pathlib.Path(sys.argv[2]); out_dir.mkdir(parents=True, exist_ok=True); mujoco.mj_saveModel(T.m, str(out_dir/"exact.mjb"), None); mujoco.mj_saveModel(quick.cheap(T.m, bench=T.b), str(out_dir/"cheap.mjb"), None)
+T = B.Task(sys.argv[1], run_ik=True); out_dir = pathlib.Path(sys.argv[2]); out_dir.mkdir(parents=True, exist_ok=True); mujoco.mj_saveModel(T.m, str(out_dir/"exact.mjb"), None); mujoco.mj_saveModel(B.cheap(T.m, bench=T.b), str(out_dir/"cheap.mjb"), None)
 t0 = time.time(); m, b, N = T.m, T.b, T.b.N; d = mujoco.MjData(m); nv = m.nv; objs = {p: m.body(f"object_{p}").id for p in b.parts}; HOVER = .013
 ov = np.concatenate([np.arange(T.ov[p], T.ov[p]+6) for p in b.parts]); og = {p: [g for g in range(m.ngeom) if m.geom_bodyid[g] == o and m.geom_contype[g]] for p, o in objs.items()}; col = [g for g in range(m.ngeom) if (m.geom_contype[g] or m.geom_conaffinity[g]) and m.geom_bodyid[g] not in (0, *objs.values())]
 tipb = {(s, i): m.body(f"{s}_{f}_fingertip").id for s in b.sides for i, f in enumerate(B.FING)}; dp = {(s, i): [g for g in col if f"{s}_{f}_DP" == m.body(m.geom_bodyid[g]).name] for s in b.sides for i, f in enumerate(B.FING)}

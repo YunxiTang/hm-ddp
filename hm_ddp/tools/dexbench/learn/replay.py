@@ -14,7 +14,7 @@ for run in range(int(sys.argv[2])):
         for _ in range(min(HOLD, N-f)):
             d.ctrl[:] = torch.clamp(U[f]+S*last[0], lo, hi).numpy(); us.append(d.ctrl.copy())
             for _ in range(3): mujoco.mj_step(m, d)
-            f += 1; xs.append(np.r_[d.qpos, d.qvel]); e, g = errors(T3(d.qpos[None]), torch.tensor([f])); E.append(1000*float(e)); G.append(np.rad2deg(float(g)))
+            f += 1; xs.append(np.r_[d.qpos, d.qvel]); e, g = errors(T3(d.qpos[None]), torch.tensor([f])); E.append(1000*float(e.max())); G.append(np.rad2deg(float(g.max())))
     bad = np.flatnonzero((np.array(E) > 50) | (np.array(G) > 30)); whole += not len(bad); print(f"run {run}: {'whole' if not len(bad) else 'out at %.1f s' % (bad[0]/100)}; mean {np.mean(E):.0f} mm {np.mean(G):.0f} deg, most {np.max(E):.0f} mm {np.max(G):.0f} deg", flush=True)
     if not run: np.savez_compressed(DIR/"motion.npz", xs=np.array(xs), us=np.array(us), dt=.01)
 print("whole:", whole, "of", sys.argv[2])
