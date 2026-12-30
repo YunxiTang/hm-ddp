@@ -20,9 +20,9 @@ def test_mpc_follows_a_solution_and_stays_at_its_end():
     assert len(mpc[0]) == len(opt[0]) + round(both.AFTER / model.opt.timestep)
 
 
-def test_results_are_sorted_by_method(tmp_path):
-    for name, method in ("g1_squat", "hm_ilqr"), ("push_t", "search_hm_ilqr"), ("quadruped_walk", "search_hm_ilqr"), ("sharpa_pour", "search_hm_ilqr"):
-        assert both.folders(name, tmp_path) == (tmp_path / "results" / method, tmp_path / "videos" / method)
+def test_results_go_to_hm_ilqr(tmp_path):
+    for name in ("g1_squat", "acrobot", "push"):
+        assert both.folders(name, tmp_path) == (tmp_path / "results" / "hm_ilqr", tmp_path / "videos" / "hm_ilqr")
 
 
 def test_save_writes_both_files(tmp_path):

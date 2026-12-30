@@ -16,17 +16,14 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
-from scipy.spatial.transform import Rotation
 
 from export_scenes import geom_color, x2_parts
-from hm_ddp.examples.contact import hammer, hand_tasks, inhand, push_t, retarget_hand
 from hm_ddp.examples.optimize import backflip, flips, humanoid, planar_quadrotor, push, retarget, systems
 from hm_ddp.examples.video import add_geom
 
 ROOT = Path(__file__).parents[2]
 FPS = 30
 MESH = int(mujoco.mjtGeom.mjGEOM_MESH)
-PAUSE = 0.4  # s that Push-T and the short hand motions rest at both ends
 COUNT, LAG = 7, 0.14  # hero: robots, and seconds between two of them
 # Azimuth and distance of the camera, metres between two robots
 HERO = {"frontflip": (90, 9.8, 1.17), "backflip": (90, 9.8, 1.17), "sideflip": (180, 11.2, 1.35)}
@@ -58,13 +55,11 @@ def course(path=()):
 
 
 def scene(name, kind, xs):
-    """(model, camera, decorate) of a run, as in the videos of `both.py` and of the hand examples."""
+    """(model, camera, decorate) of a run, as in the videos of `both.py`."""
     if name == "planar_quadrotor":
         return planar_quadrotor.make_model(), PLANAR_VIEW, course(xs[::8])
     if name in systems.SYSTEMS:
         return systems.SYSTEMS[name]()[0], systems.VIEWS[name], None
-    if name == "quadruped_walk":
-        return systems.anymal(), ((0.5, 0, 0.3), 2.6, 110, -12), None
     if name == "push":
         return push.push()[0], ((0.2, 0, 0.05), 0.62, 90, -20), None
     if name == "g1_steps":
@@ -80,65 +75,6 @@ def scene(name, kind, xs):
             return m, ((ahead, side, 0.62), 2.6 + far / 2, 180, -8), None
         person = retarget.draw_skeleton(retarget.recording(name.removeprefix("g1_"), m.opt.timestep)[0])
         return m, ((ahead, side + 0.55, 0.62), 3.0 + far / 2, 180, -8), person
-    if name == "push_t":
-        turn = Rotation.from_euler("z", push_t.GOAL[2])
-
-        def mark(scn, _):  # the target on the table
-            for (a, b), y in ((push_t.BAR, push_t.BAR_Y), (push_t.STEM, push_t.STEM_Y)):
-                add_geom(scn, mujoco.mjtGeom.mjGEOM_BOX, [a, b, 0.0005], [*push_t.GOAL[:2], 0.001] + turn.apply([0, y, 0]),
-                         turn.as_matrix(), (0.2, 0.75, 0.35, 1))
-
-        return push_t.make_model(), ((0, 0.05, 0), 0.68, 90, -60), mark
-    if (hand := name.removeprefix("sharpa_")) in hand_tasks.TASKS and hand not in ("cube", "hammer"):  # these are below
-        task = hand_tasks.TASKS[hand]()
-        m = task.model()
-        task.begin(xs[0])
-        bodies = m.jnt_bodyid[m.jnt_type == mujoco.mjtJoint.mjJNT_FREE]
-
-        def goal(scn, _):
-            for body, (at, rot) in zip(bodies, task.targets()):
-                for g in np.flatnonzero((m.geom_bodyid == body) & (m.geom_contype > 0)):
-                    turn = rot * Rotation.from_quat(m.geom_quat[g], scalar_first=True)
-                    add_geom(scn, m.geom_type[g], 1.03 * m.geom_size[g], at + rot.apply(m.geom_pos[g]), turn.as_matrix(),
-                             (0.1, 0.8, 0.2, 0.25))
-
-        return m, ((-0.02, 0, 0.055), 0.31, 15, -52), goal
-    if name == "sharpa_cube":
-        m = inhand.hand(stickers=True)
-        rot = Rotation.from_rotvec(inhand.TARGETS["left"], degrees=True) * Rotation.from_quat(xs[0, 25:29], scalar_first=True)
-
-        def small(scn, _):  # a small cube in the target pose beside the hand
-            for g in np.flatnonzero(m.geom_bodyid == m.body("cube").id):
-                add_geom(scn, m.geom_type[g], 0.7 * m.geom_size[g], [0, 0.12, 0.07] + rot.apply(0.7 * m.geom_pos[g]),
-                         rot.as_matrix(), m.geom_rgba[g])
-
-        return m, ((-0.005, 0.035, 0.05), 0.33, 15, -52), small
-    if name == "sharpa_hammer":
-        m, now = hammer.hand(), Rotation.from_quat(xs[0, 25:29], scalar_first=True)
-        g, at = m.geom("hammer"), xs[0, 22:25] - 0.06 * now.apply([1, 0, 0])
-
-        def target(scn, _):
-            add_geom(scn, g.type[0], g.size, at + now.apply(g.pos),
-                     (now * Rotation.from_quat(g.quat, scalar_first=True)).as_matrix(), (0.1, 0.8, 0.2, 0.35))
-            scn.geoms[scn.ngeom - 1].dataid = 2 * g.dataid[0]
-
-        return m, ((-0.03, -0.1, 0.05), 0.5, 180, -38), target
-    if name == "sharpa_pour":
-        rec = retarget_hand.demo()
-        m = retarget_hand.scene(retarget_hand.DT, rec=rec)
-        shape = m.geom("tool_visual").id
-
-        def human(scn, i):
-            i = min(i, len(rec.t) - 1)
-            for p in rec.tips[i]:
-                add_geom(scn, mujoco.mjtGeom.mjGEOM_SPHERE, [0.006] * 3, p, rgba=(1, 0.75, 0.1, 1))
-            turn = Rotation.from_quat(rec.cup[i, 3:7], scalar_first=True)
-            offset = Rotation.from_quat(m.geom_quat[shape], scalar_first=True)
-            add_geom(scn, m.geom_type[shape], m.geom_size[shape], rec.cup[i, :3] + turn.apply(m.geom_pos[shape]),
-                     (turn * offset).as_matrix(), (0.1, 0.8, 0.2, 0.35))
-            scn.geoms[scn.ngeom - 1].dataid = 2 * m.geom_dataid[shape]
-
-        return m, ((0.12, -0.14, 0.82), 0.55, 35, -30), human
     raise SystemExit(f"unknown run: {name}_{kind}")
 
 
@@ -210,8 +146,6 @@ def run(name, out):
     xs, dt = saved["xs"], float(saved["dt"])
     model, camera, decorate = scene(task, kind, xs)
     steps = np.rint(np.arange(0, (len(xs) - 1) * dt + 1e-9, 1 / FPS) / dt).astype(int)
-    if task == "push_t" or task.removeprefix("sharpa_") in hand_tasks.TASKS:
-        steps = np.pad(steps, round(PAUSE * FPS), mode="edge")
     capture(model, [(int(t), [xs[t, : model.nq]]) for t in steps], camera, out / f"{name}.npz", decorate)
 
 

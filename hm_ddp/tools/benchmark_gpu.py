@@ -18,7 +18,6 @@ import numpy as np
 import warp as wp
 
 from hm_ddp import HMDDP, MujocoCPU, Options
-from hm_ddp.examples.contact import inhand
 from hm_ddp.examples.optimize import systems
 from hm_ddp.examples.optimize.planar_quadrotor import initial_guess, make_model, make_problem
 from hm_ddp.riccati import backward, linear_rollout
@@ -42,8 +41,6 @@ def cases():
     yield "planar_quadrotor", m, np.array([5.0, 2.5, 0.2, 0, 0, 0]), np.full(2, 3.9), {}
     m, p, _, us, _ = systems.quadruped()
     yield "quadruped", m, p.x0, us[0], dict(eps=systems.WARP_EPS["quadruped"], nconmax=16, njmax=96)
-    m = inhand.hand()
-    yield "hand", m, inhand.grasp(m), np.clip(inhand.GRASP, *m.actuator_ctrlrange.T), dict(nconmax=96, njmax=400)
 
 
 def main():

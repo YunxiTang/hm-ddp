@@ -35,7 +35,6 @@ STROBE = {
     "quadruped_trot": (4, (0.0, 1.0)),
     "mpc_trot": (5, (0.0, 1.0)),
     "mobile_manipulator": (5, (0.0, 1.0)),
-    "sharpa_cube": (4, None),  # the cube turned by 0, 1/3, 2/3 of the way and at the end
     "g1_mpc": (5, (0.0, 1.0)),
     "anymal_push": (4, None),  # poses at the times of PUSHED
     "g1_push": (4, None),
@@ -52,7 +51,7 @@ CLIPS = {"g1_squat": "squat", "g1_reach_down": "reach_down", "g1_twist": "twist"
          "g1_scoop": "scoop", "g1_wash": "wash",
          "g1_lambada": "lambada", "g1_charleston": "charleston"}
 SPREAD = {name: 0.75 for name in CLIPS} | {"quadruped": 0.8}  # sideways distance between the poses [m]
-SHIFT = {"sharpa_cube": (0.15, 0, 0)}  # the same for a robot fixed to the world, by moving its geoms [m]
+SHIFT = {}  # the same for a robot fixed to the world, by moving its geoms [m]
 # push-recovery scenes: (run, times of the poses [s], camera (lookat, distance, azimuth, elevation),
 # whether to draw the path, which ANYmal's body would mostly hide)
 PUSHED = {
@@ -97,17 +96,6 @@ def mpc_trot():
     xs, _, _, up = simulate(MPC(dyn, p, 40), fine_plant(model), p, pushes=pushes, latency=0.0)
     print(f"mpc_trot: {'walked' if up else 'FELL'} {xs[-1, 0] - xs[0, 0]:.2f} m", flush=True)
     return model, xs, p.goal, ((0.6, 0, 0.3), 3.3, 145, -20), (dyn.dt, pushes)
-
-
-def sharpa_cube():
-    from hm_ddp.examples.contact import inhand
-
-    r = inhand.solve(inhand.TARGETS["left"])[0]
-    angle = r.errors[0]  # to the target [deg]
-    print(f"sharpa_cube: {'placed' if r.success else 'FAILED'}, errors {angle[-1]:.1f} deg "
-          f"{r.errors[1][-1]:.1f} mm", flush=True)
-    idx = [0] + [int(np.argmax(angle <= angle[0] * (1 - f))) for f in (1 / 3, 2 / 3)] + [len(angle) - 1]
-    return inhand.hand(stickers=True), r.xs, None, ((0, 0, 0.08), 0.95, 90, -35), np.array(idx)
 
 
 def key_frames(model, xs, window=40, most=5, gap=0):
@@ -226,8 +214,6 @@ def export(name, outdir):
     path, arrows = [], []
     if name in CLIPS:
         model, xs, goal, view, idx = g1_clip(CLIPS[name])
-    elif name == "sharpa_cube":
-        model, xs, goal, view, idx = sharpa_cube()
     elif name in PUSHED:
         run, times, view, show_path = PUSHED[name]
         model, xs, goal, _, (dt, pushes) = {"g1_mpc": g1_walk, "mpc_trot": mpc_trot}[run]()

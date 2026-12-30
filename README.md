@@ -34,8 +34,7 @@ uv run python -m hm_ddp.examples.both g1_backflip
 ```
 
 The last command saves two results and two videos: `g1_backflip_opt`, the solved trajectory, and
-`g1_backflip_mpc`, MPC following it in simulation. `both --list` shows the other tasks; one of them,
-`sharpa_pour`, only has `_mpc` ([details](hm_ddp/README.md#solution-and-mpc-run-of-each-task)).
+`g1_backflip_mpc`, MPC following it in simulation. `both --list` shows the other tasks ([details](hm_ddp/README.md#solution-and-mpc-run-of-each-task)).
 
 ## Tasks
 
@@ -175,32 +174,8 @@ The solution of HM-iLQR for the whole motion, next to the recorded person:
 How it works and results: [backflip](hm_ddp/README.md#backflip-unitree-g1),
 [forward and side flip](hm_ddp/README.md#forward-and-side-flip-unitree-g1)
 
-### Part 2: HM-iLQR is not enough
-
-Fingers have to let go and grip again, and gradients do not show the solver when. A random search finds the contacts,
-and in most tasks HM-iLQR then improves the motion.
-
-<table>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_cube.gif" width="260" alt="Sharpa hand turns a magic cube"><br><sub>Sharpa hand turns a magic cube</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_hammer.gif" width="260" alt="Sharpa hand moves its grip along a hammer"><br><sub>Sharpa hand moves its grip along a hammer</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_pour.gif" width="260" alt="Sharpa hand repeats a human who pours from a cup"><br><sub>Sharpa hand repeats a human who pours from a cup</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_phone.gif" width="260" alt="Sharpa hand turns a phone over"><br><sub>Sharpa hand turns a phone over</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_balls.gif" width="260" alt="Sharpa hand lets two balls trade places"><br><sub>Sharpa hand lets two balls trade places</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_marker.gif" width="260" alt="Sharpa hand turns a marker"><br><sub>Sharpa hand turns a marker</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_egg.gif" width="260" alt="Sharpa hand turns an egg"><br><sub>Sharpa hand turns an egg</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/sharpa_ball.gif" width="260" alt="Sharpa hand turns a ball"><br><sub>Sharpa hand turns a ball</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/push_t.gif" width="260" alt="Push-T: a pusher slides a T onto its target"><br><sub>Push-T: a pusher slides a T onto its target</sub></td>
-  </tr>
-</table>
-
-[How it works and results](hm_ddp/README.md#part-2-hm-ilqr-is-not-enough), also for the hand tasks of
-[DexRetargetBench](hm_ddp/README.md#dexretargetbench) and a
-[walk without a step schedule](hm_ddp/README.md#walk-without-a-step-schedule-experimental)
+Tasks that need a random search or RL to find contacts (Sharpa hand, Push-T, DexRetargetBench,
+and walking without a step schedule) are kept on the `manipulation` branch.
 
 ## Repository
 

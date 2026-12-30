@@ -4,28 +4,22 @@
 solvers that used to be in `ddp/` (see the git history), with one penalty and one outer loop in
 place of their augmented Lagrangian (AL) and relaxed-barrier stages.
 
-| [Part 1: HM-iLQR is enough](#part-1-hm-ilqr-is-enough) | [Part 2: HM-iLQR is not enough](#part-2-hm-ilqr-is-not-enough) | Reference |
-| --- | --- | --- |
-| [Classic control](#classic-control) | [Turning a cube in the hand](#turning-a-cube-in-the-hand) | [Setup](#setup) |
-| [Flight](#flight) | [Moving the grip along a hammer](#moving-the-grip-along-a-hammer) | [Method](#method) |
-| [Manipulation](#manipulation) | [Seven objects in the hand](#seven-objects-solved-as-one-motion) | [Model predictive control](#model-predictive-control) |
-| [Quadruped: ANYmal C](#quadruped-anymal-c) | [Push-T](#push-t) | [Random search](#random-search) |
-| [Humanoid walking: Unitree G1](#humanoid-walking-unitree-g1) | [Repeating a human hand](#repeating-a-human-hand) | [Layout](#layout) |
-| [Motion tracking: Unitree G1](#motion-tracking-unitree-g1) | [DexRetargetBench](#dexretargetbench) | [Limitations](#limitations) |
-| [Backflip: Unitree G1](#backflip-unitree-g1) | [Walk without a step schedule](#walk-without-a-step-schedule-experimental) | [Solution and MPC run of each task](#solution-and-mpc-run-of-each-task) |
-| [Forward and side flip: Unitree G1](#forward-and-side-flip-unitree-g1) | | [Algorithm in detail](docs/algorithm.md), [sources of the motions](#where-the-reference-motions-come-from) |
+| Tasks | Reference |
+| --- | --- |
+| [Classic control](#classic-control) | [Setup](#setup) |
+| [Flight](#flight) | [Method](#method) |
+| [Manipulation](#manipulation) | [Model predictive control](#model-predictive-control) |
+| [Quadruped: ANYmal C](#quadruped-anymal-c) | [Smoothed Jacobians](#smoothed-jacobians-optional) |
+| [Humanoid walking: Unitree G1](#humanoid-walking-unitree-g1) | [Layout](#layout) |
+| [Motion tracking: Unitree G1](#motion-tracking-unitree-g1) | [Limitations](#limitations) |
+| [Backflip: Unitree G1](#backflip-unitree-g1) | [Solution and MPC run of each task](#solution-and-mpc-run-of-each-task) |
+| [Forward and side flip: Unitree G1](#forward-and-side-flip-unitree-g1) | [Algorithm in detail](docs/algorithm.md), [sources of the motions](#where-the-reference-motions-come-from) |
 
 In the videos, green is the goal, red arrows are pushes, and the skeleton is the recorded person
 (blue: left side, orange: right side).
 [`both`](#solution-and-mpc-run-of-each-task) makes two videos for each task: `TASK_opt.mp4`, the solved trajectory, and
-`TASK_mpc.mp4`, the MPC run. All full videos are in `videos/` and the motions in `results/`, both sorted by method:
-
-| Folder | Method | Content |
-|---|---|---|
-| `hm_ilqr/` | HM-iLQR alone | All tasks of [part 1](#part-1-hm-ilqr-is-enough) |
-| `search_hm_ilqr/` | A search, then HM-iLQR | Push-T, the walk without a step schedule, the Sharpa hand with its cup, and four TACO tasks (pouring, teapot, two bowls, spatula and bowl) |
-| `search/` | A search alone | The other six TACO tasks and the ten in-hand motions |
-| `hm_ilqr_rl/` | Commands from HM-iLQR, corrected by a learned policy | In-hand motions, `TASK_rl` |
+`TASK_mpc.mp4`, the MPC run. All full videos are in `videos/hm_ilqr/` and the motions in `results/hm_ilqr/`.
+Tasks that need a random search or RL to find contacts live on the `manipulation` branch.
 
 ## Setup
 
@@ -551,415 +545,7 @@ commit `885536b`, and so do the forward flip's take-off speeds above. The last s
 usual floor, and MPC often falls there. Starting it from the flip of the stage before does not work either.
 The current solver does find the side flip at its default speed.
 
-# Part 2: HM-iLQR is not enough
-
-Here contacts have to be made and given up along the way: a finger lets go and grips again, a foot steps, a pusher
-changes sides. The solver follows gradients, which do not show it such a change. A [random search](#random-search) finds
-the contacts, and in most tasks HM-iLQR then improves the motion. That HM-iLQR alone fails has only been tried and
-written down for the [cup](#repeating-a-human-hand). The code is in `examples/contact/`.
-The search for DexRetargetBench is only in the git history.
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/gifs/sharpa_cube.gif" width="260" alt="Sharpa hand turns a magic cube"><br><sub>Sharpa hand turns a magic cube</sub></td>
-    <td align="center"><img src="docs/gifs/sharpa_hammer.gif" width="260" alt="Sharpa hand moves its grip along a hammer"><br><sub>Sharpa hand moves its grip along a hammer</sub></td>
-    <td align="center"><img src="docs/gifs/sharpa_pour.gif" width="260" alt="Sharpa hand repeats a human who pours from a cup"><br><sub>Sharpa hand repeats a human who pours from a cup</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/sharpa_phone.gif" width="260" alt="Sharpa hand turns a phone over"><br><sub>Sharpa hand turns a phone over</sub></td>
-    <td align="center"><img src="docs/gifs/sharpa_balls.gif" width="260" alt="Sharpa hand lets two balls trade places"><br><sub>Sharpa hand lets two balls trade places</sub></td>
-    <td align="center"><img src="docs/gifs/sharpa_marker.gif" width="260" alt="Sharpa hand turns a marker"><br><sub>Sharpa hand turns a marker</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/sharpa_egg.gif" width="260" alt="Sharpa hand turns an egg"><br><sub>Sharpa hand turns an egg</sub></td>
-    <td align="center"><img src="docs/gifs/sharpa_ball.gif" width="260" alt="Sharpa hand turns a ball"><br><sub>Sharpa hand turns a ball</sub></td>
-    <td align="center"><img src="docs/gifs/push_t.gif" width="260" alt="Push-T: a pusher slides a T onto its target"><br><sub>Push-T: a pusher slides a T onto its target</sub></td>
-  </tr>
-</table>
-
-## Turning a cube in the hand
-
-```sh
-uv run python -m hm_ddp.examples.contact.inhand left right forward back roll --video videos/search_hm_ilqr/sharpa_cube.mp4
-```
-
-A Sharpa Wave hand (22 joints, from MuJoCo Menagerie, `examples/assets/sharpa_wave`, Apache 2.0)
-turns a 57 mm, 90 g magic cube by 90 degrees and holds it in the target pose, shown by the small
-cube. Only the target is given, not which finger touches the cube when. The controls are joint
-targets for the model's own position controllers. The code is in `examples/contact/inhand.py`.
-
-iLQR alone gets stuck after about 10 degrees: the fingers have to let go and grip again, and each
-such step first looks worse. So the work is shared:
-
-1. **Search.** Every 50 ms, 512 random finger motions are simulated for 0.5 s from the current
-   state, and the best one is carried out.
-2. **Placement.** Within 10 degrees and 15 mm of the target, HM-iLQR plans how the fingers move the
-   held cube to the exact pose, every 0.1 s for 2 s.
-
-Before a motion is carried out, the best candidates are simulated at a finer time step with less,
-normal and more friction. In the placement, HM-iLQR's plans compete with a searched motion there.
-From the same 9 states near the target:
-
-| Placement by | Average error at the end | At the target (5 degrees, 10 mm) |
-| --- | --- | --- |
-| HM-iLQR and search | 2.3 degrees, 4.1 mm | 9 of 9 |
-| HM-iLQR | 3.3 degrees, 4.1 mm | 7 of 9 |
-| search | 4.3 degrees, 6.4 mm | 8 of 9 |
-| fingers kept still | 7.1 degrees, 9.7 mm | 1 of 9 |
-
-<details>
-<summary><b>How reliable it is, and what it leaves out</b></summary>
-
-- 11 of 20 tries end at the target: `forward` 4 of 4, `roll` 3 of 4, `left` and `right` 2 of 4, and
-  `back` 0 of 4 (its fifth try works). In the others the search gets stuck with the cube off
-  center. The program then starts again with another seed.
-- When the simulated robot differs from the planning model, 6 of 9 tries work with a cube that is 30 %
-  heavier, but only 1 of 9 with 30 % less friction.
-- It is not real time: a search takes about 60 ms on an 18-core Mac and a placement plan about
-  0.7 s, and the simulation waits for them.
-- The pose of the cube is known exactly. A real hand would have to measure it.
-- Following a found motion with `MPC` does not work: small differences in the timing of a contact
-  grow until the cube slips.
-
-</details>
-
-## Moving the grip along a hammer
-
-```sh
-uv run python -m hm_ddp.examples.contact.hammer --video videos/search_hm_ilqr/sharpa_hammer.mp4
-```
-
-The same hand holds a 34 cm, 0.4 kg claw hammer in a fist around the end of its handle, and passes
-the handle 6 cm through the fist, so that it holds the hammer nearer to the head. The hand as a
-whole stays where it is. Only the target pose of the hammer is given, shown in green. The code is
-in `examples/contact/hammer.py`.
-
-The hammer is object 139 of the TACO dataset (`examples/assets/taco`, CC BY 4.0), the tool of the
-task "hit a helmet with a hammer" of [DexRetargetBench](https://dexretargetbench.github.io/), with
-the nominal mass and inertia of that benchmark. It collides as the convex hulls of six pieces along
-its length.
-
-Search and placement are those of the cube, with two changes. The pose of the hammer weighs 10 times
-as much in the search. And the search goes on until 6 mm from the target instead of 15 mm, because
-the placement keeps the grip and so cannot move the handle far through the fist. At the start, the
-fingers close around the hammer while it is held in place: on the open palm, the head tips it over
-before they have closed.
-
-<details>
-<summary><b>How reliable it is, and what it leaves out</b></summary>
-
-- 5 of 8 seeds end at the target (5 degrees, 10 mm), 3.7 to 11.8 s after the start and 1.7 to 6.1 mm
-  from it. With the other three, the hammer stays in the hand but 6 to 9 mm from the target until
-  the 12 s are over. The program then starts again with another seed.
-- With the placement taking over at 10 mm instead, 2 of the first 4 seeds end at the target, as
-  with 6 mm, but one of them only 9.8 mm from it.
-- Only 6 cm was tried, and 3 cm in the test. The simulated hand always had the friction and the mass
-  of the planning model. The grasp alone holds a hammer that is 30 % heavier, and one with 20 % less
-  friction.
-- It is not real time: 1 to 3 minutes of planning on 32 threads for 4 to 12 s of motion.
-- The pose of the hammer is known exactly, and its mass and inertia are nominal values, not
-  measurements.
-
-</details>
-
-## Seven objects, solved as one motion
-
-```sh
-uv run python -m hm_ddp.examples.both sharpa_phone sharpa_balls sharpa_marker sharpa_egg sharpa_ball sharpa_cube sharpa_hammer
-uv run python -m hm_ddp.examples.contact.hand_tasks egg --video videos/search_hm_ilqr/egg.mp4   # one task, only the solution
-```
-
-The same hand turns a phone-sized box over, lets two balls trade places in the palm, and turns a
-marker, an egg and a ball by 90 degrees about the vertical. Only the goal is given, shown in green. For
-the marker and the egg, only the direction of the axis counts. The egg lies tilted in the hand, so its
-axis moves by 75 degrees. The cube (turned to the `left`) and the hammer are those from above. The code is in
-`examples/contact/hand_tasks.py`.
-
-Unlike the programs above, this one solves for the whole motion:
-
-1. **Search.** As for the cube, but in the planning model itself, so that the motion has no gaps.
-2. **Solve.** HM-iLQR optimizes the last 0.5 s of it, then the last 1 s, and so on up to the whole motion, and
-   starts over until the cost settles. Each solve starts at a state of the motion and has one phase, so the
-   result is always one simulation from start to end. Solving the whole motion at once hardly helped: a small
-   change early on makes the fingers miss a grip later.
-3. **Follow.** A finer simulation of the hand carries out the solution, and a search over small finger
-   corrections brings the object back to it every 50 ms. This is the `_mpc` result. It is not HM-iLQR's `MPC`.
-   If the cube or the hammer does not end at the target, the search and placement of the programs above go on
-   from there.
-
-The planning model takes two simulation steps of 5 ms for each step of 10 ms, with contacts twice as quick as
-MuJoCo's default. At 10 ms the contacts have to be softer, and the fingers sank up to 11 to 19 mm into the phone,
-the marker, the cube and the hammer; now it is 3 to 5 mm. The balls keep the soft contacts, since one slips out of their
-grasp with quicker ones.
-
-| Task | Length | Cost, searched and solved | End of the solution, from the target | Follow runs at the target |
-| --- | --- | --- | --- | --- |
-| `sharpa_phone`, 180 degrees | 7.4 s | 49.43 → 47.80 (-3 %) | 2.5 degrees, 4.5 mm | 5 of 5 |
-| `sharpa_balls` | 3.8 s | 5.13 → 4.70 (-8 %) | 3.0 mm | 10 of 12 |
-| `sharpa_marker`, 90 degrees | 4.0 s | 19.56 → 18.97 (-3 %) | 3.2 degrees, 8.5 mm | 5 of 5 |
-| `sharpa_egg`, 90 degrees | 1.0 s | 2.13 → 1.76 (-17 %) | 0.3 degrees, 3.5 mm | 5 of 5 |
-| `sharpa_ball`, 90 degrees | 1.1 s | 3.15 → 1.71 (-46 %) | 0.6 degrees, 0.4 mm | 5 of 5 |
-| `sharpa_cube`, 90 degrees | 3.8 s | 5.60 → 5.32 (-5 %) | 0.9 degrees, 3.6 mm | 5 of 5 |
-| `sharpa_hammer`, 6 cm | 2.7 s | 31.99 → 31.95 (-0.1 %) | 1.8 degrees, 2.2 mm | 4 of 5, 5 of 5 after correcting |
-
-<details>
-<summary><b>How reliable it is, and what it leaves out</b></summary>
-
-- When the fingers let go and grip comes from the search, and HM-iLQR mostly keeps it. The solutions are local
-  improvements of the searched motion, and those of the phone, the marker and the hammer stay very close to it.
-- At the target means within 8 degrees and 12 mm for the last 0.5 s, 10 degrees and 15 mm for the phone, and
-  10 mm for the balls. That is looser than the 5 degrees and 10 mm of the cube and the hammer.
-- The search needs up to three seeds. For the marker it matters which: of six solutions from different seeds, only the one
-  used here (seed 6) was followed in all runs. Four were never followed, and one in 2 of 4 runs.
-- In the first follow run of the hammer that missed, it ended 10.4 mm off, where 10 mm count. `both` tries again
-  with a new seed if a run fails.
-- The simulated hand has the friction and the masses of the planning model, and the pose of the object is
-  known exactly. The objects are simple shapes with assumed masses.
-- It is not real time: HM-iLQR had 1 to 12 minutes for each task on 5 or 6 threads, with several tasks at once, and
-  the search up to several minutes more. At contacts only short steps lower the cost, so the line search tries all
-  step sizes at once and starts with a damping that has an effect. In 60 s this lowered the cost by 2.9, 19.9 and
-  3.6 % on the cube, the egg and the marker, against 1.4, 15.9 and 0.5 % before.
-- A valve on a hinge was tried too and left out: with friction in the hinge, three searches did not get
-  through a full turn.
-
-</details>
-
-## Push-T
-
-```sh
-uv run python -m hm_ddp.examples.contact.push_t --start 5 --video videos/search_hm_ilqr/push_t.mp4   # only the solution
-uv run python -m hm_ddp.examples.both push_t                                  # and the run that follows it
-```
-
-A round pusher slides a T-shaped block onto a target pose, shown in green. This is the task of
-[Diffusion Policy](https://arxiv.org/abs/2303.04137), with the T scaled to a 20 cm bar, and as there it counts as done when
-the T covers 95 % of the target. Only the start and the target are given. The code is in `examples/contact/push_t.py`.
-
-As for the hand, a search in the planning model finds a motion, here from which sides to push. HM-iLQR optimizes
-the whole of it without gaps, and a finer simulation carries out the result, with a search over small corrections
-every 50 ms. From 8 random starts:
-
-| Start | Turn needed | Length | Cost, searched and solved | Coverage, before and solved | Follow runs with 95 % |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 76 degrees | 3.2 s | 0.701 → 0.680 (-3 %) | 19 → 96.0 % | 4 of 4 |
-| 1 | 103 degrees | 1.7 s | 0.698 → 0.655 (-6 %) | 12 → 100 % | 4 of 4 |
-| 2 | 117 degrees | 2.5 s | 0.864 → 0.786 (-9 %) | 16 → 98.4 % | 4 of 4 |
-| 3 | 114 degrees | 3.1 s | 0.925 → 0.901 (-3 %) | 16 → 98.9 % | 4 of 4 |
-| 4 | 102 degrees | 1.7 s | 1.051 → 0.994 (-5 %) | 15 → 100 % | 4 of 4 |
-| 5 (default) | 145 degrees | 2.1 s | 1.207 → 1.128 (-7 %) | 5 → 99.3 % | 3 of 4 |
-| 6 | 136 degrees | 3.3 s | 4.897 → 4.850 (-1 %) | 0 → 98.4 % | 4 of 4 |
-| 7 | 1 degree | 9.3 s | 0.035 → 0.032 (-6 %) | 39 → 99.2 % | 4 of 4 |
-
-<details>
-<summary><b>What it leaves out</b></summary>
-
-- HM-iLQR does not find the way around the block by itself. In a first version of the task, with a faster pusher
-  and averaged Jacobians, it ended at 10 to 43 % coverage from three starts.
-- HM-iLQR's `MPC` does not follow the solutions reliably: 18 to 95 % coverage at the end, from five starts with three
-  sets of weights. The follow runs use the search instead.
-- The friction under the T acts separately along x, along y and against turning. Real friction couples the three.
-- These numbers do not compare with those of learned policies: they see images or keypoints and other starts, while
-  here the state and the model are known exactly.
-- A solve takes 18 to 96 s on 4 threads, with seven at once. A plan of the follow run took 10 to 15 ms in the prototype.
-
-</details>
-
-## Repeating a human hand
-
-```sh
-uv run python -m hm_ddp.examples.contact.retarget_hand --video videos/search_hm_ilqr/sharpa_pour.mp4
-```
-
-The hand repeats a recording of a human who lifts a cup by 6 cm, tilts it to pour and sets it down
-again, 6.6 s in all. The recording is the example demo of
-[DexRetargetBench](https://dexretargetbench.github.io/), from the TACO dataset
-(`examples/assets/taco`, CC BY 4.0). In the video, the green cup is the recorded one and the yellow
-dots are the human's fingertips. The code is in `examples/contact/retarget_hand.py`.
-
-The recording cannot be copied as it is: fingers pass through the cup. There are three stages:
-
-1. **Fit.** Frame by frame, the fingertips follow the human's as far as they can while no part of the
-   hand enters the cup, the table or the hand itself.
-2. **Guess.** The fit becomes joint targets. The fingers close a little further where they hold the
-   cup, since a hand that only touches it cannot lift it.
-3. **Track.** Every 50 ms, a search simulates 512 random corrections of the next 0.5 s and checks the
-   best with less and more friction. HM-iLQR then takes 4 steps from the winner. Its plan is used if
-   it is better over the three frictions together.
-
-HM-iLQR improved 71 to 83 % of the plans. The table gives the mean distance and angle of the cup from
-the recorded one, with the same seed:
-
-| Simulated world | Search alone | Search and HM-iLQR |
-|---|---|---|
-| as planned | 12.7 mm, 6.3° | 2.3 mm, 1.0° |
-| friction x 0.8 | 12.9 mm, 7.3° | 11.2 mm, 3.9° |
-| friction x 1.25 | 7.1 mm, 5.4° | 4.8 mm, 2.4° |
-
-The video shows the first run with HM-iLQR. At its worst moment the cup is 16 mm and 5° from the
-recorded one, and at the end 2 mm and 2°. By the distance that DexRetargetBench uses, that of the
-cup's surface, it is 2.4 mm off on average and 16 mm at most; the benchmark allows 25 and 50 mm.
-This is not a benchmark score, since the left hand and the bowl are left out.
-
-<details>
-<summary><b>How reliable it is, and what it leaves out</b></summary>
-
-- With HM-iLQR, only the three runs in the table were made. The search alone was run 12 times, with up
-  to three seeds and also with a cup 20 % lighter and 30 % heavier. In all 15 runs the cup stayed
-  within 31 mm and 26 degrees of the recorded one.
-- It can fail. A prototype of the same method dropped the 30 % heavier cup with seed 2, and lost it
-  with HM-iLQR as well. That case was not repeated with this code.
-- These are not benchmark scores. The left hand and the bowl of the recording are left out, and only
-  this one recording was tried. The limits of the benchmark are 50 mm and 30 degrees at every frame,
-  and 25 mm and 15 degrees on average, for the mean distance of the cup's surface. The program prints
-  that distance too, but the table and the 31 mm above are for the position of the cup. In five runs of the
-  prototype, the surface distance was 0.4 to 2.1 mm larger on average.
-- HM-iLQR alone did not work. One plan for the whole motion follows the cup, but in most simulated
-  worlds the hand loses the cup when the plan is replayed.
-- It is not real time: 3 minutes to fit, then 3 minutes to track with the search alone and 8 to 11
-  with HM-iLQR, on 16 threads of a busy computer.
-- The state of the cup is known exactly, and its mass is a nominal value.
-
-</details>
-
-## DexRetargetBench
-
-Two Sharpa hands repeat what two human hands do with a tool and a target object, in ten tasks of
-[DexRetargetBench](https://dexretargetbench.github.io/) from the [TACO](https://github.com/leolyliu/TACO-Instructions)
-dataset (Liu et al., CVPR 2024, CC BY 4.0; motions retargeted to the robot). The GIFs show official runs.
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/gifs/dexbench_pour.gif" width="170" alt="Pouring"><br><sub>Pouring</sub></td>
-    <td align="center"><img src="docs/gifs/dexbench_stick_mug.gif" width="170" alt="Stick and mug"><br><sub>Stick and mug</sub></td>
-    <td align="center"><img src="docs/gifs/dexbench_glue_box.gif" width="170" alt="Glue gun and box"><br><sub>Glue gun and box</sub></td>
-    <td align="center"><img src="docs/gifs/dexbench_fill_teapot.gif" width="170" alt="Filling a teapot"><br><sub>Filling a teapot</sub></td>
-    <td align="center"><img src="docs/gifs/dexbench_brush_tray.gif" width="170" alt="Brush and tray"><br><sub>Brush and tray</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/dexbench_spatula_bowl.gif" width="170" alt="Spatula and bowl"><br><sub>Spatula and bowl</sub></td>
-    <td align="center"><img src="docs/gifs/dexbench_two_bowls.gif" width="170" alt="Two bowls"><br><sub>Two bowls</sub></td>
-    <td align="center"><img src="docs/gifs/dexbench_hammer_helmet.gif" width="170" alt="Hammer and helmet"><br><sub>Hammer and helmet</sub></td>
-    <td align="center"><img src="docs/gifs/dexbench_roller_jug.gif" width="170" alt="Roller and jug"><br><sub>Roller and jug</sub></td>
-    <td align="center"><img src="docs/gifs/dexbench_spatula_pan.gif" width="170" alt="Spatula and pan"><br><sub>Spatula and pan</sub></td>
-  </tr>
-</table>
-
-All ten pass the benchmark's four success measures in all ten runs, each with other random pushes on the
-objects. We ran the benchmark's own server and scoring ourselves; nothing was submitted to its leaderboard.
-The score is the area under the tracking curve (0 to 100), and the last column tells how much the fingers shake.
-
-| Task | TACO sequence | Score | Finger acceleration, rad/s² |
-|---|---|---|---|
-| Pouring | the example task | 97.2 | 17.8 |
-| Stick and mug | 20231104_133 | 93.0 | 13.2 |
-| Glue gun and box | 20231010_188 | 91.8 | 14.3 |
-| Filling a teapot | 20231031_116 | 91.7 | 10.2 |
-| Brush and tray | 20231103_190 | 89.5 | 17.7 |
-| Spatula and bowl | 20231031_174 | 87.4 | 20.0 |
-| Two bowls | 20231020_088 | 86.6 | 19.8 |
-| Hammer and helmet | 20231002_063 | 86.3 | 23.4 |
-| Roller and jug | 20231103_139 | 85.4 | 21.5 |
-| Spatula and pan | 20231005_018 | 83.5 | 20.3 |
-
-A search finds a motion that holds up when the objects are nudged, and a sampling controller follows it in the
-benchmark's simulation. HM-iLQR refined the motions of four tasks (pouring, teapot, two bowls, spatula and
-bowl). For the others it was not used, or gave a motion that lost the tool. The code is
-not in the current version; it is in the git history, at commit
-[7b1ca6c](https://github.com/YunxiTang/hm-ddp/tree/7b1ca6c/hm_ddp/tools/dexbench).
-The benchmark, TACO and MANO have to be installed separately.
-
-- These are ten chosen tasks, not a whole suite of the benchmark.
-- The motions were picked with our own push tests. The final picks used other random seeds than the official ones.
-- The controller does not run in real time: the simulation waits for it.
-- Before the final motions, weaker ones of some tasks failed the official test.
-- `dexbench_TASK_opt.npz` is the solved motion, `_mpc.npz` the ten official runs at 30 Hz (for the DexterHand tasks below, one run of our own).
-- The videos `dexbench_*.mp4` show the robot on the left, and on the right the recorded objects with the human hands drawn as skeletons.
-
-**Turning an object in one hand (in progress).** The benchmark also has ten motions of 20 s from the
-[DexterHand](https://huggingface.co/datasets/pku-mocca/DexterHand) dataset (DexterCap, Apache 2.0; motions retargeted to
-the robot), in which the left hand keeps turning an object. One search setup, the same for all ten, found whole motions
-within the benchmark's error limits for nine of them, in simulation without pushes. The controller then followed each
-motion once, in our own test without pushes; none of these runs is official:
-
-| Task | Mean error of `_opt` | `_mpc` |
-|---|---|---|
-| `plate_00_12810` | 5 mm, 9° | within the limits |
-| `plate_00_29910` | 4 mm, 8° | within the limits |
-| `cuboid_02_4890` | 5 mm, 10° | within the limits |
-| `cylinder_00_15030` | 5 mm, 9° | within the limits |
-| `prism_00_5640` | 5 mm, 9° | within the limits |
-| `ring_00_11700` | 5 mm, 12° | within the limits |
-| `cuboid_01_5880` | 3 mm, 5° | over the limits for 1.5 % of the time |
-| `cuboid_00_16200` | 6 mm, 10° | drops the object |
-| `ring_00_7440` | 7 mm, 12° | drops the object |
-
-This setup did not solve `cuboid_01_35430`; its files come from another version of the search, and there the object stays
-within the limits. Neither version is in this repository. Earlier motions of `plate_00_29910` and `cuboid_01_5880`,
-which are in the git history, passed 10 and 9 of 10 official runs with pushes; the present ones have no official runs.
-
-**Learning the corrections.** Where the search is not enough, a policy can learn small corrections to planned
-commands, as in [LeanRetarget](https://arxiv.org/abs/2612.40583). The hand motion comes from the recording and is
-smoothed, HM-iLQR computes the commands that make the hand follow it, and
-[FlashSAC](https://github.com/Holiday-Robot/FlashSAC) trains the policy in MuJoCo Warp. All ten motions use the same
-setup. Each policy is then run eight times in normal MuJoCo:
-
-| Task | Whole motions | Mean error | Largest error | Simulated control steps | Training | Without the policy |
-|---|---|---|---|---|---|---|
-| `plate_00_12810` | 7 of 8 | 3 mm, 5° | 9 mm, 22° | 80 million | 23 min | 0 of 8, fails after 1.1–2.6 s |
-| `plate_00_29910` | 8 of 8 | 2 mm, 6° | 9 mm, 19° | 37 million | 8 min | 0 of 8, 1.5 s |
-| `cuboid_02_4890` | 8 of 8 | 1 mm, 3° | 7 mm, 11° | 157 million | 30 min | 0 of 8, 0.9–1.0 s |
-| `cylinder_00_15030` | 8 of 8 | 4 mm, 9° | 15 mm, 23° | 25 million | 5 min | 0 of 8, 0.9 s |
-| `prism_00_5640` | 8 of 8 | 2 mm, 5° | 8 mm, 23° | 51 million | 10 min | 0 of 8, 0.7 s |
-| `ring_00_11700` | 7 of 8 | 4 mm, 13° | 12 mm, 22° | 24 million | 5 min | 0 of 8, 0.8 s |
-| `ring_00_7440` | 8 of 8 | 7 mm, 11° | 23 mm, 25° | 22 million | 10 min | 0 of 8, 0.7–2.5 s |
-| `cuboid_00_16200` | 8 of 8 | 2 mm, 5° | 12 mm, 22° | 70 million | 20 min | 0 of 8, 1.2 s |
-| `cuboid_01_5880` | 8 of 8 | 5 mm, 9° | 18 mm, 29° | 27 million | 5 min | 0 of 8, 2.0 s |
-| `cuboid_01_35430` | 8 of 8 | 9 mm, 9° | 38 mm, 24° | 46 million | 10 min | 0 of 8, 1.3–1.4 s |
-
-A motion is whole when the object stays within 5 cm and 30° of the recording for all 20 s. The errors are those of the
-first of the eight runs; the others start with slightly different finger angles. Each row is one training run on an
-RTX 4060 laptop GPU, and some of them shared the computer with other work, so the times are rough.
-
-The last column replays the same HM-iLQR commands with the corrections set to zero. HM-iLQR computes them for the hand
-alone, without the object, and nothing reacts to the object during the replay. It shows that the corrections are needed;
-it is not a test of HM-iLQR planning the hand and the object together.
-
-There are no pushes, so these are not benchmark results either. The code is in
-[`tools/dexbench/learn/`](tools/dexbench/README.md#learning-the-corrections). The first of the eight runs is in
-`results/hm_ilqr_rl/`, and the videos are in `videos/hm_ilqr_rl/`.
-
-## Walk without a step schedule (experimental)
-
-```sh
-uv run python -m hm_ddp.examples.contact.quadruped_walk --video walk.mp4
-uv run python -m hm_ddp.examples.contact.quadruped_walk --seeds 4 26 41  # keeps the valid walk that slides least
-uv run python -m hm_ddp.examples.contact.quadruped_walk --seeds 50 --tries 5  # further seeds until one is valid
-```
-
-Here nobody says which feet step or when. A random search simulates random steps and joint
-motions, 1,024 at a time, and follows the best. The step times and footholds of that walk
-become the reference for HM-iLQR, which solves for the whole 5.5 s twice: first freely, and then
-with the contact pattern of that motion kept. Touchdowns and lift-offs that block it are moved by a
-step. MuJoCo switches a contact force on at once, and
-without the second solve the solver gets stuck on such a switch (section 11 of
-[docs/algorithm.md](docs/algorithm.md)). If the search dragged a foot by more than 15 cm, a simple
-rule adds a step for it, at a time when few other feet are in the air. In
-`videos/search_hm_ilqr/quadruped_walk_improved.mp4`, from an earlier version of the refinement, the dots mark where
-each foot touched the floor. `videos/search_hm_ilqr/quadruped_walk.mp4` is from an early prototype.
-
-- 9 of 10 seeds that were not used during development (60 to 69) give a valid walk, all but 68, and
-  the feet slide 42 to 57 cm in total over the four feet, 47 cm in the median. Of the 18 seeds used
-  during development, 17 are valid; the footholds of 43 are out of reach. The walks go 0.6 to 1.0 m.
-  Simulating their torques again gives exactly the planned motion. This is on a Linux PC; the search
-  gives other walks on a Mac.
-- Most of the sliding is slow creep under load, because MuJoCo's friction is soft. `--impratio`
-  sets how stiff it is: with 45 instead of 100, the feet slide about 8 cm further. If the solver does
-  not converge with stiff friction, it first solves with 45 and starts again from there.
-- `--slip 0.08` keeps standing feet below 8 cm/s. With `--impratio 45` that gained 2 to 4 cm (seeds 4
-  and 42), and 4 cm/s did not converge.
-- "Converged" means that all constraints hold and that no step improves the motion any more. Several
-  inner solves end on a kink of the friction, where the gradient is not zero (`Result.kinks`).
-- It takes 1.5 to 4 minutes per seed with 10 threads, about 35 s of it in the search.
+Tasks that need a random search or RL to find contacts (Sharpa hand, Push-T, DexRetargetBench, and walking without a step schedule) are kept on the `manipulation` branch.
 
 # Reference
 
@@ -971,23 +557,17 @@ uv run python -m hm_ddp.examples.both acrobot g1_squat
 ```
 
 `both` solves a task, lets MPC execute the solution in a finer simulation, and saves both:
-`results/METHOD/TASK_opt.npz` and `videos/METHOD/TASK_opt.mp4` for the solved trajectory, and the same with `_mpc`
-for the execution. METHOD is `hm_ilqr`, or `search_hm_ilqr` if a search comes first. The files hold the states, the controls, the time step and, where the solver returns
+`results/hm_ilqr/TASK_opt.npz` and `videos/hm_ilqr/TASK_opt.mp4` for the solved trajectory, and the same with `_mpc`
+for the execution. The files hold the states, the controls, the time step and, where the solver returns
 them, the feedback gains.
 
 - The solutions have been checked apart from the solver: every step follows from the one before
   (within 8e-9), and all limits hold (within 7e-7).
-- MPC completes the tasks other than Push-T, those of the hand and [four of the motion tracking clips](#motion-tracking-unitree-g1).
+- MPC completes all tasks other than [four of the motion tracking clips](#motion-tracking-unitree-g1).
   The simulation assumes 30 ms of planning time, whatever it really takes.
 - The small systems and ANYmal go on for 1 s after the end, to show that they stay there.
 - The solutions of the motion tracking clips start from the fitted recording, see `plan` in `retarget.py`.
   Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
-- [Push-T](#push-t) and [seven hand tasks](#seven-objects-solved-as-one-motion) have both, but a search follows
-  the solution instead of `MPC`.
-- The ten TACO tasks of [DexRetargetBench](#dexretargetbench) have both, from code that is now only in the git history, not from `both`; so do its ten DexterHand tasks.
-- `sharpa_pour` only has `_mpc`: it runs in closed loop, with a search and HM-iLQR over short windows. A solve of the whole cup motion, started from the closed-loop
-  run, was tried and does not give a valid motion: with one step per phase the tracking cost falls
-  from 13.7 to 1.5, but only by leaving gaps, and in a simulation from start to end the cup is lost.
 
 ## Method
 
@@ -1040,26 +620,6 @@ plans, which helps when the real contacts differ from the planned ones.
 Keep one phase per time step (the default). With 10 phases and a plan every 40 ms the
 robot fell even without a push.
 
-## Random search
-
-The solver follows gradients, so it does not find a motion in which a contact first has to be
-given up: a foot that lifts to step, or a finger that lets go to grip again. The walk without a
-step schedule and the cube in the hand get these from a random search (`search.py`), which is not
-part of the solver:
-
-1. From the current state, simulate several hundred random changes of the planned joint
-   targets for about 0.5 s. A change is a few random knots joined by straight lines, of a random
-   size and for a random part of the joints.
-2. Give each the average of a cost over its states. The walk then searches twice more around
-   the average of its 10 best.
-3. Carry out the first 40 or 50 ms of the best, and search again from the new state.
-
-For the walk, half of the candidates are random steps of random legs instead, and the walk that
-is found only supplies the step times and footholds; the solver finds the motion. For the cube,
-the 12 best candidates are simulated again at a finer time step with less, normal and more
-friction before one is carried out. The numbers and the costs are in
-[docs/algorithm.md](docs/algorithm.md#11-random-search-searchpy).
-
 ## Smoothed Jacobians (optional)
 
 At a contact, the exact Jacobians only describe the side that the state is on: before a finger
@@ -1109,20 +669,17 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
 | `dynamics.py` | Batched `step` / `linearize` interface and the CPU MuJoCo backend |
 | `warp_dynamics.py` | MuJoCo Warp backend, one world per batch row |
 | `smoothing.py` | `Smoothed`: Jacobians averaged over random changes of the state (optional) |
-| `search.py` | What the random searches of the walk and the cube share |
 | `penalty.py` | The augmented barrier |
 | `statespace.py` | State differences for free and ball joints (rotations) |
 | `problem.py` | Cost and constraints |
 | `riccati.py` | Backward pass and linear rollout, compiled with Numba |
 | `solver.py` | `HMDDP`, `Options`, `Result`, and restarts after getting stuck |
 | `mpc.py` | `MPC` |
-| `examples/optimize/` | Part 1: example systems, ANYmal and G1 walking, motion retargeting, the flips of G1, a mobile manipulator, a ball that pushes a box, sensor noise and model errors |
-| `examples/contact/` | Part 2: turning a cube in a hand, moving the grip along a hammer, seven objects in the hand solved as one motion, Push-T, repeating a human hand, walking without a step schedule |
+| `examples/optimize/` | Example systems, ANYmal and G1 walking, motion retargeting, the flips of G1, a mobile manipulator, a ball that pushes a box, sensor noise and model errors |
 | `examples/both.py` | Saves the solution and the MPC run of each task |
 | `examples/video.py` | Video output |
 | `tools/blender/` | Blender (Cycles) snapshot renders of the examples ([README](tools/blender/README.md)) |
 | `tools/benchmark_gpu.py` | Times the parts of the solver on a GPU |
-| `tools/dexbench/` | Learns corrections for in-hand tasks of DexRetargetBench ([README](tools/dexbench/README.md)) |
 | `tools/paper/` | Data and plots for the paper: each `*_data.py` runs examples and saves them, the matching `plot_*.py` draws the figures |
 | `docs/algorithm.md` | Description of the algorithm |
 
@@ -1143,11 +700,9 @@ gain and is no longer used. It has not been tried on the cube or the other tasks
   than the simulation.
 - With contacts, solutions depend on the options more than usual: different phase counts
   end in slightly different local optima.
-- The solver does not find by itself how to let go and grip again; `examples/contact/inhand.py`,
-  `examples/contact/hand_tasks.py` and `examples/contact/push_t.py` use a random search for that.
-- The solver does not choose which feet step or when; the trot follows a given
-  schedule, and `examples/contact/quadruped_walk.py` gets one from a random search, which does not
-  work for every seed. For G1, a separate rule moves the footholds, and the step times stay fixed.
+- The solver does not find by itself how to let go and grip again, or which feet step and when;
+  tasks that use a random search or RL for that live on the `manipulation` branch. For G1, a
+  separate rule moves the footholds, and the step times stay fixed.
 - A single plan is not a controller: with only the feedback gains of `quadruped_trot`, a
   5 N s push makes the robot fall or stray. Use `MPC` for that.
 - Loaded feet creep because MuJoCo's friction is soft, still by 6 to 10 cm over the 1.2 m trot

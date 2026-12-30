@@ -3,16 +3,13 @@
     uv run python -m hm_ddp.examples.both acrobot g1_squat
     uv run python -m hm_ddp.examples.both --list
 
-For each task there are two results and two videos: ``results/METHOD/TASK_opt.npz`` and
-``videos/METHOD/TASK_opt.mp4`` with the trajectory that HM-iLQR solved, and the same with ``_mpc`` for the
-simulated robot that follows it with MPC. METHOD is ``hm_ilqr``, or ``search_hm_ilqr`` if a search comes first. The files hold the states ``xs``, the controls ``us``,
-the time step ``dt`` and, for a solution, the feedback gains ``K`` if there are any. The Sharpa hand and
-Push-T follow their solutions with a search over small corrections instead (``follow``), and one task of the hand,
-``sharpa_pour``, only has ``_mpc``.
+For each task there are two results and two videos: ``results/hm_ilqr/TASK_opt.npz`` and
+``videos/hm_ilqr/TASK_opt.mp4`` with the trajectory that HM-iLQR solved, and the same with ``_mpc`` for the
+simulated robot that follows it with MPC. The files hold the states ``xs``, the controls ``us``,
+the time step ``dt`` and, for a solution, the feedback gains ``K`` if there are any.
 """
 
 import argparse
-import functools
 import time
 from pathlib import Path
 
@@ -20,7 +17,6 @@ import mujoco
 import numpy as np
 
 from hm_ddp import HMDDP, MPC, MujocoCPU, Options, Problem
-from hm_ddp.examples.contact import hand_tasks, push_t, quadruped_walk, retarget_hand
 from hm_ddp.examples.optimize import backflip, flips, humanoid, planar_quadrotor, push, retarget, systems
 from hm_ddp.examples.optimize.mpc_trot import fine_plant, simulate
 from hm_ddp.examples.optimize.uncertainty import different_robot
@@ -34,9 +30,8 @@ LATENCY = 0.03  # s, assumed planning time, so that the result does not depend o
 
 
 def folders(name, folder):
-    """Where the results and the videos of a task go: a folder for each method."""
-    searched = name == "quadruped_walk" or name in SEARCHED or name in CLOSED_LOOP
-    results, videos = (Path(folder) / top / ("search_hm_ilqr" if searched else "hm_ilqr") for top in ("results", "videos"))
+    """Where the results and the videos of a task go."""
+    results, videos = (Path(folder) / top / "hm_ilqr" for top in ("results", "videos"))
     results.mkdir(parents=True, exist_ok=True)
     return results, videos
 
@@ -152,19 +147,6 @@ def steps(name, threads, latency):
     return m, (r.xs, r.us, r.K), (x, u), up, times, ((p.goal[0] / 2, 0, 0.65), 2 + 0.55 * p.goal[0], 125, -10)
 
 
-def free_walk(name, threads, latency):
-    """ANYmal walks without a step schedule, from the default seed of ``quadruped_walk.py``."""
-    found = quadruped_walk.Search(threads=threads or 4).run(4)
-    m, r, _ = quadruped_walk.refine(found, threads)
-    if r is None:
-        raise RuntimeError("no valid walk")
-    _, hold, _ = quadruped_walk.start()
-    path, jac = systems.bounds([quadruped_walk.LEG_TORQUE] * 12, 36)
-    p = Problem(r.xs[0], r.xs, len(r.us), Q=np.eye(36), R=np.eye(12), Qf=np.eye(36), path=path, path_jac=jac, uref=hold)
-    x, u, times, up = follow(m, p, r, control_limits(p, m.nu), threads, latency)
-    return m, (r.xs, r.us, r.K), (x, u), up, times, ((0.5, 0, 0.3), 2.6, 110, -12)
-
-
 def box(name, threads, latency):
     """The ball that pushes a box, solved with averaged Jacobians and then with exact ones."""
     m, r = push.solve(True, threads=threads)
@@ -175,51 +157,7 @@ def box(name, threads, latency):
 
 TASKS = {**{n: system for n in ("planar_quadrotor", *systems.SYSTEMS)},
          **{f"g1_{n}": clip for n in retarget.CLIPS}, "g1_steps": steps, **{f"g1_{n}": flip for n in flips.FLIPS},
-         "quadruped_walk": free_walk, "push": box}
-
-
-def cup(threads, video):
-    """The hand that repeats a human one: (states, controls, time step, whether it worked)."""
-    sketch = retarget_hand.guess()
-    xs, us, _ = retarget_hand.track(sketch, threads=threads)
-    retarget_hand.save(xs, video)
-    return xs, us, retarget_hand.DT, all(retarget_hand.success(sketch, xs))
-
-
-# Only a closed loop of search and HM-iLQR over short windows: there is no solution of the whole motion
-CLOSED_LOOP = {"sharpa_pour": cup}
-
-
-def run_closed_loop(name, threads, folder):
-    results, videos = folders(name, folder)
-    xs, us, dt, worked = CLOSED_LOOP[name](threads, videos / f"{name}_mpc.mp4")
-    np.savez_compressed(results / f"{name}_mpc.npz", xs=xs, us=us, dt=dt)
-    print(f"{name}: closed loop {'done' if worked else 'FAILED'}, no solution of the whole motion", flush=True)
-
-
-HANDS = {f"sharpa_{n}": n for n in hand_tasks.TASKS}
-
-
-def run_searched(name, threads, folder):
-    """A task of ``hand_tasks.py`` or Push-T: the solution, and a finer simulation that follows it with a search."""
-    results, videos = folders(name, folder)
-    start = time.perf_counter()
-    if name == "push_t":
-        opt = push_t.solve(threads=threads, verbose=True)
-        mpc, seed = push_t.perform(opt, threads, verbose=True)
-        video, describe = push_t.save, push_t.describe
-    else:
-        task, opt = hand_tasks.solve(HANDS[name], threads, verbose=True)
-        mpc, seed = hand_tasks.perform(task, opt, threads, verbose=True)
-        video, describe = functools.partial(hand_tasks.save, task), task.describe
-    for kind, r in ("opt", opt), ("mpc", mpc):
-        np.savez_compressed(results / f"{name}_{kind}.npz", xs=r.xs, us=r.us, dt=hand_tasks.DT)
-        video(r, videos / f"{name}_{kind}.mp4")
-    print(f"{name}: cost {opt.costs[0]:.3f} -> {opt.costs[-1]:.3f}, {describe(opt.xs[-1])}; followed with seed {seed}: "
-          f"{'done' if mpc.done else 'FAILED'}, {describe(mpc.xs[-1])}, {time.perf_counter() - start:.0f} s in total", flush=True)
-
-
-SEARCHED = {"push_t", *HANDS}
+         "push": box}
 
 
 def distances(model, xs, target):
@@ -236,17 +174,11 @@ def main():
     ap.add_argument("--latency", type=float, default=LATENCY, help="assumed planning time of MPC [s]")
     ap.add_argument("--folder", default=ROOT, help="where to put results/ and videos/")
     args = ap.parse_args()
-    if unknown := set(args.tasks) - set(TASKS) - SEARCHED - set(CLOSED_LOOP):
+    if unknown := set(args.tasks) - set(TASKS):
         ap.error(f"unknown: {', '.join(sorted(unknown))}; see --list")
     if args.list or not args.tasks:
-        print(*TASKS, *sorted(SEARCHED), *(f"{n} (MPC only)" for n in CLOSED_LOOP), sep="\n")
+        print(*TASKS, sep="\n")
     for name in args.tasks:
-        if name in SEARCHED:
-            run_searched(name, args.threads, args.folder)
-            continue
-        if name in CLOSED_LOOP:
-            run_closed_loop(name, args.threads, args.folder)
-            continue
         start = time.perf_counter()
         model, opt, mpc, up, times, view = TASKS[name](name, args.threads, args.latency)
         for kind, xs, us, *K in (("opt", *opt), ("mpc", *mpc)):

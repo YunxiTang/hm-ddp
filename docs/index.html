@@ -150,7 +150,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <section class="band dark pad"><div class="in">
 <h2>Checked apart from the solver</h2>
 <div class="facts">
-<div><b id="count">51</b><p>tasks with a solved trajectory, not counting the in-hand motions; a finer simulation carries out all but four of them to the end</p></div>
+<div><b id="count">42</b><p>tasks with a solved trajectory; a finer simulation carries out all but four of them to the end</p></div>
 <div><b>8×10<sup>−9</sup></b><p>largest gap left between two steps of any solution</p></div>
 <div><b>7×10<sup>−7</sup></b><p>most that any limit is exceeded, in the units of that limit</p></div>
 <div><b>14 ms</b><p>for one whole-body plan of G1 while walking, on an 18-core Mac; a new one is due every 20 ms</p></div>
@@ -160,8 +160,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <section class="band pad"><div class="in split limits">
 <h2>What it does not do yet</h2>
 <ul class="lim">
-<li>It does not find new contacts by itself. For Push-T and the Sharpa hand, a random search finds them and HM-iLQR mostly keeps them. Not every solution for the hand can be followed: of six for the marker, one reached the target in all runs and four in none.</li>
-<li>Pouring with that hand runs in closed loop only. A solve of the whole cup motion was tried and left gaps.</li>
+<li>It does not find new contacts by itself. Tasks that need a random search or RL to find contacts (Push-T, the Sharpa hand, DexRetargetBench and walking without a step schedule) live on the <code>manipulation</code> branch.</li>
 <li>With contacts, solutions are valid but usually not strictly converged, so cheaper ones may exist.</li>
 <li>The flips depend on the sketch they start from: some take-off speeds do not lead to a valid flip. The current solver finds no forward flip.</li>
 <li>Not every recorded motion works. A golf swing, chopping wood, a second salsa and whirling have no solution with this setup. In the MPC run, G1 falls in three of the 29 motions and ends too far from the plan in one. Tiny changes in timing can decide this.</li>
@@ -181,7 +180,7 @@ uv run python -m hm_ddp.examples.both g1_lambada</code></pre><button id="copy">C
 </main>
 <footer class="band"><div class="in">
 <p>Made by <a href="https://yunxitang.github.io">Yunxi Tang</a>, postdoctoral fellow in robotics at the BMT Lab, Department of Mechanical and Automation Engineering, The Chinese University of Hong Kong. <a href="https://github.com/YunxiTang">GitHub profile</a></p>
-<p>Recorded motions: the data used in this project was obtained from <a href="https://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217. The numbers in the captions are its recordings. The pouring hand follows a human hand from the TACO dataset, the in-hand motions one from the DexterHand dataset.</p>
+<p>Recorded motions: the data used in this project was obtained from <a href="https://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217. The numbers in the captions are its recordings.</p>
 <p>Simulated with <a href="https://mujoco.org">MuJoCo</a>, rendered with <a href="https://www.blender.org">Blender</a>. Most robot models are from MuJoCo Menagerie.</p>
 </div></footer>
 
@@ -190,13 +189,8 @@ uv run python -m hm_ddp.examples.both g1_lambada</code></pre><button id="copy">C
 <script>
 {
 const G1=(id,name,rec,speed,mpc)=>({id:'g1_'+id,name,sub:'CMU '+rec+(speed?`, at ${speed}\u00a0% speed`:''),mpc});
-// Followed by a search instead of MPC
-const HAND=(id,name)=>({id:'sharpa_'+id,name,search:1});
-// In-hand motions of DexRetargetBench, beside the recorded hand
-const DEX=(id,name,mpc)=>({id:'dexbench_'+id,name,sub:'DexterHand '+id.split('_').slice(1).join('_'),search:1,bench:1,mpc});
 const PARTS={
- 'Flight and classic control':['HM-iLQR is enough','The solver finds the whole motion itself, from a simple guess, a sketch or a recording.'],
- 'Push-T and a free walk':['HM-iLQR is not enough','Contacts have to be made and given up along the way, and gradients do not show the solver when. A random search finds them.']};
+ 'Flight and classic control':['HM-iLQR is enough','The solver finds the whole motion itself, from a simple guess, a sketch or a recording.']};
 const KINDS=[
  {t:'Flight and classic control',n:4,v:[{id:'quadrotor3d',name:'Quadrotor through pillars and balls'},{id:'planar_quadrotor',name:'Planar quadrotor'},{id:'acrobot',name:'Acrobot swing-up'},{id:'cart_double_pendulum',name:'Double pendulum on a cart'}]},
  {t:'Flips',n:3,p:'The backflip and the forward flip start from a sketch, the side flip from a recorded person. The forward flip shown here is from an earlier version of the solver; the current one does not find it.',v:[
@@ -211,14 +205,7 @@ const KINDS=[
   G1('squat','Squat','13_29'),G1('reach_down','Reach to the foot','13_29'),G1('twist','Trunk twists','13_29',0,'G1 falls'),G1('scoop','Scoop and lift','02_06'),
   G1('wash','Window washing','14_10')]},
  {t:'Walking',n:3,v:[{id:'g1_steps',name:'G1 takes eight steps'},{id:'quadruped_trot',name:'ANYmal trots'},{id:'quadruped',name:'ANYmal stands up and twists'}]},
- {t:'Manipulation',n:3,v:[{id:'ur5e',name:'UR5e reaches around a ball'},{id:'mobile_manipulator',name:'TidyBot carries a cup'},{id:'push',name:'A ball pushes a box'}]},
- {t:'Push-T and a free walk',n:2,p:'A random search finds from which sides to push, or which feet step and when. Then HM-iLQR optimizes the whole motion. A search over small corrections, not MPC, follows the Push-T solution.',v:[{id:'push_t',name:'Push-T',search:1},{id:'quadruped_walk',name:'ANYmal walks',sub:'no step schedule given'}]},
- {t:'Sharpa hand',n:4,p:'A random search finds the grips, then HM-iLQR improves the whole motion and lowers its cost, by 46&nbsp;% for the ball but only 0.1&nbsp;% for the hammer. A search over small corrections, not MPC, follows the solution; the hammer shown here needs more correcting at the end. Pouring has no solution of the whole motion. Translucent green shows the target, the small cube that of the cube, and the green cup is the recorded one.',v:[
-  HAND('phone','Turns a phone over'),HAND('balls','Two balls trade places'),HAND('marker','Turns a marker'),HAND('egg','Turns an egg'),HAND('ball','Turns a ball'),
-  HAND('cube','Turns a cube'),HAND('hammer','Moves along a hammer'),{id:'sharpa_pour',name:'Pours like a human',only:1}]},
- {t:'In-hand motions',n:2,wide:1,p:'Twenty seconds each, next to the recorded human hand. One search setup, the same for all, finds nine of the ten; the thin board comes from another version of it. HM-iLQR is not used here. In our own test without pushes, the run that follows the solution drops the object twice. These are not official benchmark results. Motions: DexterHand dataset, from <a href="https://dexretargetbench.github.io/">DexRetargetBench</a>.',v:[
-  DEX('plate_00_12810','Plate'),DEX('plate_00_29910','Plate, second motion'),DEX('cuboid_02_4890','Box'),DEX('cylinder_00_15030','Cylinder'),DEX('prism_00_5640','Prism'),DEX('ring_00_11700','Ring'),
-  DEX('ring_00_7440','Ring, second motion','drops the ring'),DEX('cuboid_00_16200','Bar','drops the bar'),DEX('cuboid_01_5880','Board','over the error limits for 1.5 % of the time'),DEX('cuboid_01_35430','Board, second motion')]}];
+ {t:'Manipulation',n:3,v:[{id:'ur5e',name:'UR5e reaches around a ball'},{id:'mobile_manipulator',name:'TidyBot carries a cup'},{id:'push',name:'A ball pushes a box'}]}];
 // Shown iterates of the planar quadrotor: number and largest gap [m], from export_iterates.py
 const STEPS=[[0,.38],[1,.054],[2,.016],[3,.0073],[4,.0022],[6,3.6e-4],[9,1.1e-5],[14,1.2e-7],[20,.014],[21,.012],[22,.0013],[24,1.3e-4],[28,3.6e-7],[34,9.8e-10],[42,2.5e-6],[53,1.4e-11]];
 const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
