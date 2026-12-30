@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HM-iLQR</title>
-<meta name="description" content="HM-iLQR: constrained multiple-shooting iLQR for robots, in Python on MuJoCo. One solver, from a pendulum to a humanoid backflip.">
+<title>From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking</title>
+<meta name="description" content="From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking — in Python on MuJoCo.">
 <meta name="author" content="Yunxi Tang">
-<meta property="og:title" content="HM-iLQR">
-<meta property="og:description" content="One trajectory optimizer, from a pendulum to a humanoid that flips.">
+<meta property="og:title" content="From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking">
+<meta property="og:description" content="Constrained multiple-shooting iLQR for motion generation and tracking, in Python on MuJoCo.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 24C8 6 14 6 16 16' fill='none' stroke='%232878d6' stroke-width='5' stroke-linecap='round'/><path d='M16 16c2 10 8 10 12-8' fill='none' stroke='%23f26b1f' stroke-width='5' stroke-linecap='round'/></svg>">
 <link rel="preload" href="fonts/libertinus-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -22,7 +22,7 @@ body{margin:0;background:#fff;color:var(--ink);font:18px/1.5 "Libertinus Sans",O
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{color:var(--blue)}
 h1,h2,h3{font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
-h1{font-size:clamp(40px,6.5vw,96px);line-height:1;letter-spacing:-.022em}
+h1{font-size:clamp(32px,4.4vw,64px);line-height:1.08;letter-spacing:-.02em}
 h2{font-size:clamp(32px,4.2vw,58px);letter-spacing:-.012em}
 h3{font-size:26px}
 p{margin:0;max-width:64ch;text-wrap:pretty}
@@ -44,7 +44,7 @@ nav a{text-decoration:none;padding-block:9px}
 h1{padding-top:clamp(18px,2.4vw,36px)}
 .by{font-size:20px;margin-top:clamp(12px,1.4vw,20px)}
 /* The top of the picture is empty, so the title may reach into it */
-#hero{max-width:2100px;margin:clamp(-110px,-4.6vw,0px) auto 0;aspect-ratio:3;object-fit:cover;position:relative;z-index:-1;-webkit-mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000);mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000)}
+#hero{max-width:2100px;margin:clamp(-70px,-3vw,0px) auto 0;aspect-ratio:3;object-fit:cover;position:relative;z-index:-1;-webkit-mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000);mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000)}
 .lead{align-items:start;margin-top:clamp(-40px,-2vw,0px);padding-bottom:clamp(44px,5vw,80px)}
 .lead p{font-size:20px;line-height:1.45}
 .lead .note{font-size:16px;margin-top:12px}
@@ -113,7 +113,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <header>
 <div class="band"><div class="in">
 <nav><b>HM-iLQR</b><a href="#tasks">Tasks</a><a href="#method">Method</a><a href="#start">Quick start</a><a href="https://github.com/YunxiTang/hm-ddp">GitHub</a></nav>
-<h1>One solver, from a pendulum to a humanoid that flips</h1>
+<h1>From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking</h1>
 <p class="by"><a href="https://yunxitang.github.io">Yunxi Tang</a>, The Chinese University of Hong Kong</p>
 </div></div>
 <video id="hero" muted loop playsinline autoplay poster="media/hero_frontflip.jpg" src="media/hero_frontflip.mp4#t=1.9" aria-label="Seven Unitree G1 robots in a row show successive moments of one flip"></video>
@@ -128,7 +128,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <main>
 <section class="band gray pad" id="tasks"><div class="in">
 <div class="split"><h2>Every task, solved and then performed</h2>
-<p>The solution is the trajectory that HM-iLQR computes, or the search for the in-hand motions. In the MPC run, a separate, finer simulation of the robot follows it, replanning on the way. Where HM-iLQR is not enough, a random search helps, as noted there. Select a task to see both side by side.</p></div>
+<p>The solution is the trajectory that HM-iLQR computes. In the MPC run, a separate, finer simulation of the robot follows it, replanning on the way. Select a task to see both side by side.</p></div>
 <div class="bar"><div id="jump" role="navigation" aria-label="Kinds of tasks"></div><div class="switch" id="kind" role="group" aria-label="What the videos show"><button aria-pressed="true" data-k="opt">Solution</button><button aria-pressed="false" data-k="mpc">MPC run</button></div></div>
 <div id="gallery"></div>
 </div></section>

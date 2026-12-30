@@ -1,8 +1,7 @@
-<h1 align="center">HM-iLQR</h1>
+<h1 align="center">From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking</h1>
 
 <p align="center">
-  Trajectory optimization and model predictive control for robots, from a pendulum to a humanoid.<br>
-  One constrained multiple-shooting iLQR solver, in Python on MuJoCo.
+  <b>HM-iLQR</b> — one constrained multiple-shooting iLQR solver for trajectory optimization and model predictive control, in Python on MuJoCo.
 </p>
 
 <p align="center">

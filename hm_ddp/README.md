@@ -1,6 +1,6 @@
-# HM-iLQR
+# From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking
 
-**Constrained multiple-shooting iLQR and MPC on MuJoCo dynamics.** A Python rewrite of the MATLAB
+**HM-iLQR: constrained multiple-shooting iLQR and MPC on MuJoCo dynamics.** A Python rewrite of the MATLAB
 solvers that used to be in `ddp/` (see the git history), with one penalty and one outer loop in
 place of their augmented Lagrangian (AL) and relaxed-barrier stages.
 
