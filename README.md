@@ -171,7 +171,8 @@ The solution of HM-iLQR for the whole motion, next to the recorded person:
 </table>
 
 How it works and results: [backflip](hm_ddp/README.md#backflip-unitree-g1),
-[forward and side flip](hm_ddp/README.md#forward-and-side-flip-unitree-g1)
+[forward and side flip](hm_ddp/README.md#forward-and-side-flip-unitree-g1).
+Only the three flips use temporary pelvis helper forces during their first homotopy stage (faded out to zero before the final solve); the forward flip is solved on the softer (`gradual`) planning floor, while all other tasks use no helper forces.
 
 Tasks that need a random search or RL to find contacts (Sharpa hand, Push-T, DexRetargetBench,
 and walking without a step schedule) are kept on the `manipulation` branch.

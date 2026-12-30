@@ -489,8 +489,10 @@ A trajectory optimization over 2.7 s. It starts from a sketch: poses from invers
 crouch, a push-off, a tuck in ballistic flight and a landing. The sketch breaks the laws of motion, and
 a direct solve from it gets stuck, so there are three stages:
 
-1. The solver gets helper forces on the pelvis and looser torque limits, and both fade out over 13
-   short solves. The force of the floor builds up over 2 cm from almost nothing.
+1. The solver gets temporary helper forces on the pelvis and looser torque limits, and both fade out over 13
+   short solves. The force of the floor builds up over 2 cm from almost nothing (`gradual` floor).
+   **Only the three G1 flips use these temporary helper forces**; no other task in this repository uses helper forces,
+   and the final solved flip has none (only G1's 29 joint motors).
 2. It solves without help, with the contact pattern kept as in the ANYmal walk above.
 3. MPC follows this flip on the planning floor of the other G1 examples (3 mm). That run has no gaps, and a
    solve of the whole motion starts from it. Both are repeated once, which lowers the cost.
@@ -542,6 +544,7 @@ Like the backflip, they do not meet the strict stopping test.
 
 The forward flip stays on the softer (`gradual`) planning floor, where it converges cleanly without the final
 MPC-based stiffening stage. The backflip and the side flip are solved on the usual planning floor.
+Like the backflip, both use temporary pelvis helper forces only in stage 1 (faded out to zero before the final solve).
 
 Tasks that need a random search or RL to find contacts (Sharpa hand, Push-T, DexRetargetBench, and walking without a step schedule) are kept on the `manipulation` branch.
 
