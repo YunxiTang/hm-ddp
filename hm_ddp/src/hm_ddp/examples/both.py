@@ -26,7 +26,7 @@ from hm_ddp.statespace import StateSpace
 ROOT = Path(__file__).parents[3]
 LOST = 0.3  # rad or m from the end of the solution: MPC did not get there
 AFTER = 1.0  # s that MPC goes on after the end of the solution, to show whether it stays there
-LATENCY = 0.03  # s, assumed planning time, so that the result does not depend on the computer's load
+LATENCY = 0.0  # s, assumed planning time (0: every 20 ms plan arrives before the next cycle)
 
 
 def folders(name, folder):

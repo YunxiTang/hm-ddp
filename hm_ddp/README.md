@@ -369,13 +369,13 @@ The 29 clips come from 27 recordings of the CMU motion capture database
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `squat` | 3.9 s | 100 % | 0.222 | 18 s | 0.5 deg | 5 deg | 1.0 deg | 6 deg |
 | `reach_down` | 3.4 s | 100 % | 0.402 | 119 s | 0.9 deg | 15 deg | 1.7 deg | 19 deg |
-| `twist` | 4.3 s | 100 % | 0.147 | 117 s | 0.6 deg | 3 deg | falls |  |
+| `twist` | 4.3 s | 100 % | 0.147 | 117 s | 0.6 deg | 3 deg | 0.9 deg | 7 deg |
 | `scoop` | 3.3 s | 100 % | 0.271 | 100 s | 1.0 deg | 7 deg | 1.7 deg | 10 deg |
 | `wash` | 4.5 s | 100 % | 0.175 | 43 s | 0.6 deg | 5 deg | 3.9 deg | 51 deg |
 | `lambada` | 7.6 s | 100 % | 0.345 | 223 s | 0.7 deg | 11 deg | 1.4 deg | 29 deg |
-| `charleston` | 4.0 s | 100 % | 0.932 | 253 s | 2.1 deg | 13 deg | falls |  |
+| `charleston` | 4.0 s | 100 % | 0.932 | 253 s | 2.1 deg | 13 deg | 2.5 deg | 17 deg |
 | `walk` | 5.7 s | 100 % | 0.263 | 62 s | 0.8 deg | 7 deg | 1.3 deg | 9 deg |
-| `boxing` | 4.0 s | 100 % | 0.662 | 71 s | 1.5 deg | 13 deg | 2.2 deg | 16 deg, ends 35 cm off |
+| `boxing` | 4.0 s | 100 % | 0.662 | 71 s | 1.5 deg | 13 deg | 2.3 deg | 19 deg |
 | `balance` | 11.2 s | 80 % | 1.818 | 313 s | 1.0 deg | 6 deg | 1.4 deg | 9 deg |
 | `sweep` | 5.5 s | 100 % | 0.254 | 71 s | 0.7 deg | 6 deg | 1.3 deg | 9 deg |
 | `signals` | 5.5 s | 100 % | 0.270 | 5 s | 0.5 deg | 2 deg | 1.2 deg | 9 deg |
@@ -395,12 +395,13 @@ The 29 clips come from 27 recordings of the CMU motion capture database
 | `fishing` | 5.7 s | 100 % | 0.342 | 66 s | 0.6 deg | 6 deg | 1.5 deg | 21 deg |
 | `weights` | 9.0 s | 100 % | 0.299 | 59 s | 0.4 deg | 6 deg | 2.4 deg | 26 deg |
 | `flex` | 7.2 s | 100 % | 0.347 | 118 s | 0.8 deg | 9 deg | 1.7 deg | 15 deg |
-| `dig` | 7.0 s | 100 % | 1.399 | 48 s | 1.2 deg | 9 deg | falls |  |
+| `dig` | 7.0 s | 100 % | 1.399 | 48 s | 1.2 deg | 9 deg | 1.9 deg | 28 deg |
 
-All 29 clips have a solution, 24 of them at full speed. The errors are joint errors to the fit. MPC runs without pushes, with a
-fixed planning delay of 30 ms, and completes 25 clips: it falls in `twist`, `charleston` and `dig`, and `boxing` stays
-up but ends too far from the plan. Each clip was tried at 100, 80 and 60 % speed, and the table shows the highest speed
-with a solution. This was on a Linux PC that other programs also used, so the times are approximate.
+All 29 clips have a solution, 24 of them at full speed. The errors are joint errors to the fit. Without added planning
+delay (and also at a 20 ms delay, within the 20 ms replanning cycle), MPC completes all 29 clips without pushes. With
+a 30 ms delay (which misses the next 20 ms cycle), it falls in `twist`, `charleston` and `dig`, and `boxing` ends 35 cm
+from the plan. Each clip was tried at 100, 80 and 60 % speed, and the table shows the highest speed with a solution.
+This was on a Linux PC that other programs also used, so the times are approximate.
 
 Four more clips have no solution at any of these speeds: a golf swing (`64_01`), chopping wood (`79_01`), a second
 salsa (`61_05`) and whirling (`55_01`). The fit of the whirl jumps, because it assumes that the person keeps facing
@@ -564,8 +565,8 @@ them, the feedback gains.
 
 - The solutions have been checked apart from the solver: every step follows from the one before
   (within 8e-9), and all limits hold (within 7e-7).
-- MPC completes all tasks other than [four of the motion tracking clips](#motion-tracking-unitree-g1).
-  The simulation assumes 30 ms of planning time, whatever it really takes.
+- MPC completes all 42 tasks (without added planning delay; the four motion tracking clips `twist`, `charleston`,
+  `dig` and `boxing` also pass at 20 ms, within the 20 ms replanning cycle).
 - The small systems and ANYmal go on for 1 s after the end, to show that they stay there.
 - The solutions of the motion tracking clips start from the fitted recording, see `plan` in `retarget.py`.
   Their `_opt` videos, and that of the side flip, show the recorded person (CMU) next to G1.
