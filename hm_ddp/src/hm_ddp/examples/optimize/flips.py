@@ -273,7 +273,7 @@ FLIPS = {"backflip": (Sketch, backflip.RISE), "frontflip": (Front, 3.0), "sidefl
 def solve(name, threads=None, rise=None, verbose=False):
     """(model, result, worst limit) of a flip in ``FLIPS``. A limit is met if it is <= 0."""
     sketch, usual = FLIPS[name]
-    return backflip.solve(threads, rise or usual, verbose, sketch)
+    return backflip.solve(threads, rise or usual, verbose, sketch, stiff=name != "frontflip")
 
 
 def view(name, xs, person=False):

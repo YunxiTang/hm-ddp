@@ -443,16 +443,19 @@ def stiffen(m, flip, threads=None, verbose=False):
     return best, worst
 
 
-def solve(threads=None, rise=RISE, verbose=False, sketch=Sketch):
+def solve(threads=None, rise=RISE, verbose=False, sketch=Sketch, stiff=True):
     """The flip from a ``sketch``: (model, result, worst limit). A limit is met if it is <= 0."""
     if verbose:
         print("with helper forces:", flush=True)
     xs, us, force = assisted(threads, rise=rise, verbose=verbose, sketch=sketch)
     if verbose:
         print("without:", flush=True)
-    found = converge(planning_model(gradual=True), xs, us, xs, threads, verbose=verbose)
+    gradual = planning_model(gradual=True)
+    found = converge(gradual, xs, us, xs, threads, verbose=verbose)
     if found is None:
         raise RuntimeError(f"no valid flip; the last helper force was {force:.0f} N")
+    if not stiff:
+        return gradual, *found
     if verbose:
         print("on the usual floor:", flush=True)
     m = planning_model()

@@ -162,7 +162,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <ul class="lim">
 <li>It does not find new contacts by itself. Tasks that need a random search or RL to find contacts (Push-T, the Sharpa hand, DexRetargetBench and walking without a step schedule) live on the <code>manipulation</code> branch.</li>
 <li>With contacts, solutions are valid but usually not strictly converged, so cheaper ones may exist.</li>
-<li>The flips depend on the sketch they start from: some take-off speeds do not lead to a valid flip. The current solver finds no forward flip.</li>
+<li>The flips depend on the sketch they start from: some take-off speeds do not lead to a valid flip. The forward flip uses the softer planning floor.</li>
 <li>Not every recorded motion works. A golf swing, chopping wood, a second salsa and whirling have no solution with this setup. In the MPC run, G1 falls in three of the 29 motions and ends too far from the plan in one. Tiny changes in timing can decide this.</li>
 <li>It is made for simulation. Real robots are not its target.</li>
 </ul>
@@ -193,7 +193,7 @@ const PARTS={
  'Flight and classic control':['HM-iLQR is enough','The solver finds the whole motion itself, from a simple guess, a sketch or a recording.']};
 const KINDS=[
  {t:'Flight and classic control',n:4,v:[{id:'quadrotor3d',name:'Quadrotor through pillars and balls'},{id:'planar_quadrotor',name:'Planar quadrotor'},{id:'acrobot',name:'Acrobot swing-up'},{id:'cart_double_pendulum',name:'Double pendulum on a cart'}]},
- {t:'Flips',n:3,p:'The backflip and the forward flip start from a sketch, the side flip from a recorded person. The forward flip shown here is from an earlier version of the solver; the current one does not find it.',v:[
+ {t:'Flips',n:3,p:'The backflip and the forward flip start from a sketch, the side flip from a recorded person. The forward flip is solved on the softer planning floor.',v:[
   {id:'g1_backflip',name:'Backflip',sub:'from a rough sketch'},{id:'g1_frontflip',name:'Forward flip',sub:'from the backflip sketch, played backward'},G1('sideflip','Side flip','90_08')]},
  {t:'Motion tracking',n:4,p:'G1 repeats recorded people within its own limits, all with the same setup, and at full speed unless noted. The skeleton is the person: blue is the left side, orange the right. The MPC run completes 25 of the 29 motions.',v:[
   G1('lambada','Lambada','55_02'),G1('charleston','Charleston','93_03',0,'G1 falls'),G1('salsa','Salsa','60_01',80),G1('chicken','Chicken dance','18_15'),

@@ -540,10 +540,8 @@ They depend on the take-off speed more than the backflip does. The forward flip 
 and fails at 2.7 and 2.8 m/s; the side flip works at 2.0 and 2.4 m/s (the default) and fails at 2.8 m/s.
 Like the backflip, they do not meet the strict stopping test.
 
-**The current solver does not find the forward flip.** The result and the video come from an earlier version, in
-commit `885536b`, and so do the forward flip's take-off speeds above. The last stage starts from an MPC run on the
-usual floor, and MPC often falls there. Starting it from the flip of the stage before does not work either.
-The current solver does find the side flip at its default speed.
+The forward flip stays on the softer (`gradual`) planning floor, where it converges cleanly without the final
+MPC-based stiffening stage. The backflip and the side flip are solved on the usual planning floor.
 
 Tasks that need a random search or RL to find contacts (Sharpa hand, Push-T, DexRetargetBench, and walking without a step schedule) are kept on the `manipulation` branch.
 

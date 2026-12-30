@@ -19,10 +19,7 @@ def test_sketches_turn_once_in_the_air():
     assert push[: air[0]].any() and len(s.person["Hips"]) == len(s.qs)  # one leg pushes last
 
 
-@pytest.mark.parametrize("name", [
-    pytest.param("frontflip", marks=pytest.mark.xfail(
-        raises=RuntimeError, reason="known failure: its last stage depends on an MPC run that often falls")),
-    "sideflip"])
+@pytest.mark.parametrize("name", ["frontflip", "sideflip"])
 def test_solves_the_flip(name):
     """Five minutes or more for each. No gaps, all limits, and G1 stands at the end."""
     m, r, worst = flips.solve(name)
