@@ -106,6 +106,8 @@ The solver finds the whole motion itself, from a simple guess, a sketch or a rec
 
 #### Motion tracking: Unitree G1
 
+The solution of HM-iLQR for the whole motion, next to the recorded person:
+
 <table>
   <tr>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_squat.gif" width="260" alt="Squat"><br><sub>Squat</sub></td>
@@ -113,24 +115,48 @@ The solver finds the whole motion itself, from a simple guess, a sketch or a rec
     <td align="center"><img src="hm_ddp/docs/gifs/g1_twist.gif" width="260" alt="Trunk twists"><br><sub>Trunk twists</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_golf.gif" width="260" alt="Golf swing"><br><sub>Golf swing</sub></td>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_scoop.gif" width="260" alt="Scoop and lift"><br><sub>Scoop and lift</sub></td>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_wash.gif" width="260" alt="Window washing"><br><sub>Window washing</sub></td>
-  </tr>
-  <tr>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_lambada.gif" width="260" alt="Lambada"><br><sub>Lambada</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_charleston.gif" width="260" alt="Charleston"><br><sub>Charleston, at 80 % speed</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_walk.gif" width="260" alt="Walk forward and sideways"><br><sub>Walk, forward and sideways, at 80 % speed</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_boxing.gif" width="260" alt="Boxing"><br><sub>Boxing, at 80 % speed</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_balance.gif" width="260" alt="Balance on one leg"><br><sub>Balance on one leg, at 60 % speed</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_charleston.gif" width="260" alt="Charleston"><br><sub>Charleston</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_walk.gif" width="260" alt="Walk, forward and sideways"><br><sub>Walk, forward and sideways</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_boxing.gif" width="260" alt="Boxing"><br><sub>Boxing</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_balance.gif" width="260" alt="Balance on one leg"><br><sub>Balance on one leg, at 80 % speed</sub></td>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_sweep.gif" width="260" alt="Sweep the floor"><br><sub>Sweep the floor</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_signals.gif" width="260" alt="Basketball signals"><br><sub>Basketball signals</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_signals.gif" width="260" alt="Basketball signals"><br><sub>Basketball signals</sub></td>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_chicken.gif" width="260" alt="Chicken dance"><br><sub>Chicken dance</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_chop.gif" width="260" alt="Chopping wood"><br><sub>Chopping wood, at 80 % speed</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_mop.gif" width="260" alt="Mop the floor"><br><sub>Mop the floor</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_broom.gif" width="260" alt="Push a broom"><br><sub>Push a broom</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_traffic.gif" width="260" alt="Direct traffic"><br><sub>Direct traffic</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_salsa.gif" width="260" alt="Salsa"><br><sub>Salsa, at 80 % speed</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_taichi.gif" width="260" alt="Tai chi"><br><sub>Tai chi</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_stretch.gif" width="260" alt="Stretching"><br><sub>Stretching, at 80 % speed</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_archery.gif" width="260" alt="Bow and arrow"><br><sub>Bow and arrow</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_frisbee.gif" width="260" alt="Throw a frisbee"><br><sub>Throw a frisbee, at 80 % speed</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_violin.gif" width="260" alt="Play the violin"><br><sub>Play the violin</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_drums.gif" width="260" alt="Play the drums"><br><sub>Play the drums</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_bird.gif" width="260" alt="Bird"><br><sub>Bird</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_rake.gif" width="260" alt="Rake"><br><sub>Rake, at 60 % speed</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_fishing.gif" width="260" alt="Fishing"><br><sub>Fishing</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_weights.gif" width="260" alt="Lift weights"><br><sub>Lift weights</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_flex.gif" width="260" alt="Flex the muscles"><br><sub>Flex the muscles</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_dig.gif" width="260" alt="Dig"><br><sub>Dig</sub></td>
   </tr>
 </table>
 

@@ -3,8 +3,8 @@
     uv run python -m hm_ddp.examples.optimize.retarget squat --video videos/hm_ilqr/g1_squat.mp4
 
 Three stages: ``fit`` matches the poses frame by frame and ignores all forces. ``plan``
-turns that sketch into a motion that the dynamics, the contacts and the torque, joint and
-self-collision limits allow. ``perform`` lets a robot with stiffer contacts and dry joint
+turns that sketch, in one solve of the whole motion, into one that the dynamics, the contacts
+and the torque, joint and self-collision limits allow. ``perform`` lets a robot with stiffer contacts and dry joint
 friction follow the plan with MPC, in real time.
 """
 
@@ -27,16 +27,23 @@ from hm_ddp.statespace import StateSpace, quat_log
 DATA = Path(__file__).parents[1] / "assets" / "cmu_mocap"
 # Recording, start and end [s], and the direction that the person faces [deg]
 CLIPS = {"squat": ("13_29", 31.4, 34.8, 0), "reach_down": ("13_29", 15.2, 18.1, 0), "twist": ("13_29", 4.0, 7.8, 0),
-         "golf": ("64_01", 0.3, 4.0, 89),
          "scoop": ("02_06", 8.4, 11.2, 20), "wash": ("14_10", 17.0, 21.0, 9),
          "lambada": ("55_02", 9.85, 17.0), "charleston": ("93_03", 0.1, 3.65),
          "signals": ("29_02", 0.8, 5.8), "balance": ("49_19", 0.9, 5.0),
          "boxing": ("13_18", 1.3, 4.8), "walk": ("41_02", 0.3, 5.5), "sweep": ("13_23", 9.0, 14.0),
-         "chicken": ("18_15", 0.8, 6.2, 0), "chop": ("79_01", 0.2, 4.7, 0)}
+         "chicken": ("18_15", 0.8, 6.2, 0),
+         "violin": ("79_17", 0.5, 6.0), "bird": ("79_58", 0.5, 6.5), "flex": ("79_94", 0.5, 7.2),
+         "rake": ("79_87", 0.5, 6.0), "fishing": ("79_34", 0.5, 5.7), "weights": ("79_93", 0.5, 9.0),
+         "drums": ("79_18", 0.5, 6.2), "frisbee": ("79_92", 0.5, 4.8),
+         "archery": ("79_86", 0.5, 5.2), "broom": ("80_19", 0.5, 7.0), "traffic": ("13_26", 10.0, 16.0),
+         "salsa": ("60_01", 0.5, 4.0), "dig": ("79_04", 0.5, 7.0), "mop": ("14_13", 4.0, 9.0),
+         "stretch": ("42_01", 0.5, 9.0), "taichi": ("12_04", 20.0, 30.0)}
 # The clips in which the feet leave their places, and their speeds
-STEPS = {"lambada": 1.0, "charleston": 0.8, "balance": 0.6, "boxing": 0.8, "walk": 0.8, "sweep": 1.0}
-SLOWER = {"chop": 0.8}  # the speeds of clips in which the feet stay in place, if not 1
+STEPS = {"lambada": 1.0, "charleston": 1.0, "balance": 0.8, "boxing": 1.0, "walk": 1.0, "sweep": 1.0,
+         "archery": 1.0, "broom": 1.0, "traffic": 1.0, "salsa": 0.8, "mop": 1.0, "stretch": 0.8, "taichi": 1.0}
+SLOWER = {"frisbee": 0.8, "rake": 0.6}  # the speeds of clips in which the feet stay in place, if not 1
 THERE_AND_BACK = {"balance"}  # then played backward, since the recording ends on one leg
+PHASE = 5  # time steps per phase at the start of a solve
 GRIP = 0.8  # share of the friction that the plans rely on
 CMU_SCALE = 0.0254 / 0.45  # the length unit of the CMU recordings in metres
 
@@ -359,38 +366,28 @@ def retarget_problem(clip="squat", model=None, speed=None, steps=None):
     return m, p, xs, np.tile(hold, (N, 1))
 
 
-def track(p, dyn, limit):
-    """Follow the reference with MPC on the planning model itself, which gives a valid motion."""
-    mpc = MPC(MujocoCPU(dyn.model, central=False), p, horizon=40, tau=0.01)
-    xs, us = [p.x0], []
-    for t in range(p.N):
-        us.append(np.clip(mpc.plan(t, xs[-1])[1][0], -limit, limit))
-        xs.append(dyn.step(xs[-1][None], us[-1][None])[0])
-        if not xs[-1][2] > 0.2:
-            raise RuntimeError(f"the robot fell after {t} steps")
-    return np.array(xs), np.array(us)
+def plan(p, dyn, rounds=5, verbose=False):
+    """A valid motion close to the reference: the full problem, started from the reference itself.
 
-
-def plan(p, dyn, limit, rounds=5, verbose=False):
-    """A valid motion close to the reference: the full problem, started from an MPC run.
-
-    There is one phase, so the motion stays free of gaps from the start. With contacts the
-    solver rarely meets its strict stopping test. This stops once the motion is valid and
-    another round lowers the cost by less than 1 %.
+    The reference breaks the dynamics, so there is one phase per ``PHASE`` steps, and the solver
+    joins the phases as it closes the gaps between them. Later rounds keep the phases left. With
+    contacts the solver rarely meets its strict stopping test. This stops once the motion is
+    valid and another round lowers the cost by less than 1 %. Returns None if no round is valid.
     """
-    xs, us = track(p, dyn, limit)
-    best, cost, penalty = (xs, us), p.cost(xs, us, dyn), None
-    if verbose:
-        print(f"MPC: cost={cost:.4f}", flush=True)
+    xs, us, penalty, phases = p.xf, np.tile(p.uref, (p.N, 1)), None, p.N // PHASE
+    best, cost = None, np.inf
     for i in range(rounds):
+        solver = HMDDP(dyn, p, Options(phases=phases, tau0=0.01, max_outer=1, max_inner=80, restarts=0))
         try:
-            r = HMDDP(dyn, p, Options(phases=1, tau0=0.01, max_outer=1, max_inner=80)).solve(xs, us, penalty)
+            r = solver.solve(xs, us, penalty)
         except ValueError:  # diverged in the last round
             break
+        phases = len(solver.starts)
         if verbose:
-            print(f"round {i}: cost={r.cost:.4f} violation={r.max_violation:.1e}", flush=True)
+            print(f"round {i}: phases={phases} cost={r.cost:.4f} violation={r.max_violation:.1e} gap={r.max_gap:.1e}",
+                  flush=True)
         xs, us, penalty = r.xs, r.us, r.penalty
-        if r.max_violation < 1e-6 and r.cost < cost:
+        if r.max_violation < 1e-6 and r.max_gap < 1e-6 and r.cost <= cost:
             gain, cost, best = 1 - r.cost / cost, r.cost, (xs, us)
             if gain < 0.01:
                 break
@@ -471,7 +468,9 @@ def main():
     m = different_robot(g1(), "torso_link", friction=GRIP)
     _, p, xs, _ = retarget_problem(clip, m, steps=args.steps or None)
     start = time.perf_counter()
-    motion = plan(p, MujocoCPU(m, nthread=args.threads), m.actuator_forcerange[:, 1], verbose=True)
+    motion = plan(p, MujocoCPU(m, nthread=args.threads), verbose=True)
+    if motion is None:
+        raise SystemExit("no valid motion found; a slower clip may work")
     print(f"plan: {time.perf_counter() - start:.0f} s, joints off by {errors(m, motion[0], xs)[0]:.1f} deg (RMS)")
     pushes = [(round(args.push_at / m.opt.timestep), np.r_[args.push, 0])] if args.push else []
     robot = g1(soft=False, timestep=0.002)

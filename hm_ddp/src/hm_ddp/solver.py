@@ -141,16 +141,16 @@ class HMDDP:
         self.starts = np.arange(phases) * self.p.N // phases
         self.lengths = np.diff(self.starts, append=self.p.N)  # these differ by at most one step
 
-    def _merge(self, xs, us, K, pen, rise=0.1):
-        """Close all gaps by simulating with feedback from x0, then use one phase.
+    def _merge(self, xs, us, K, pen, rise=0.1, phases=1):
+        """Join the phases to ``phases`` longer ones by simulating with feedback, which closes the gaps inside them.
 
-        Returns None and keeps the phases if that simulation strays far from the plan, so that
+        One phase starts at x0 and has no gaps left. Returns None and keeps the phases if that simulation strays far from the plan, so that
         the objective rises by more than ``rise``, relative to 1 + |J|.
         """
         starts = self.starts
-        self._set_phases(1)
+        self._set_phases(phases)
         X, U, gaps = self._simulate(
-            xs[None, :1], xs, us, np.zeros_like(us), K, np.zeros(1)
+            xs[None, self.starts], xs, us, np.zeros_like(us), K, np.zeros(1)
         )
         before, after = self._objective(xs, us, pen), self._objective(X[0], U[0], pen)
         # A loose limit would accept a robot that falls in that simulation. False for NaN too.
@@ -209,7 +209,7 @@ class HMDDP:
         K = np.zeros((self.p.N, self.dyn.nu, self.dyn.space.ndx))
         J = self._objective(xs, us, pen)
         converged, it, steps, small = False, 0, 0, 0
-        terms, gains, stuck = None, [], False
+        terms, gains, stuck, W = None, [], False, None
         while it < o.max_inner:
             it += 1
             if AB is None:
@@ -245,10 +245,13 @@ class HMDDP:
             # descent direction for it, and unlike an l1 penalty it does not reject good
             # steps for their second-order gaps. The quadratic term is raised by a
             # factor, since the model hardly prices gaps in some directions; 10 and 100
-            # work alike.
+            # work alike. The Hessians W are those of the first step: near a contact that
+            # just opens or closes, V can be a million times larger for a single step,
+            # which would then ruin the motion to close a gap.
             j = self.starts[1:]
+            W = V[j] if W is None else W
             p = v[j] + np.einsum("tij,tj->ti", V[j], dx[j])  # multipliers of the gaps
-            linear, quad = self._gap_cost(gaps[j - 1], p, V[j])
+            linear, quad = self._gap_cost(gaps[j - 1], p, W)
             m0 = J + linear + 0.5 * o.gap_factor * quad
             slope_merit = min(slope - linear - o.gap_factor * quad, 0.0)
             noise = self.noise * (1 + abs(m0))
@@ -266,7 +269,7 @@ class HMDDP:
                 X, U, G = self._simulate(x_starts, xs, us, k, K, alphas)
                 with np.errstate(all="ignore"):
                     Js = self._objective(X, U, pen)
-                    linear, quad = self._gap_cost(G[:, j - 1], p, V[j])
+                    linear, quad = self._gap_cost(G[:, j - 1], p, W)
                     merit = Js + linear + 0.5 * o.gap_factor * quad
                 ok = merit <= m0 + o.armijo * alphas * slope_merit + noise
                 if self.p.inside is not None and ok.any():
@@ -311,6 +314,19 @@ class HMDDP:
                 converged = True
                 self.kinks += 1
         return xs, us, gaps, AB, K, converged, it
+
+    def _feedback(self, xs, us, gaps, AB, pen, K):
+        """Gains that can follow the motion, with as little damping as possible, or ``K`` if there are none.
+
+        After failed steps the damping is huge, and the gains ``K`` of that last try are too small
+        to keep an unstable motion on its path when it is simulated from x0.
+        """
+        AB, terms = AB or self.dyn.linearize(xs[:-1], us), self._expand(xs, us, pen)
+        for reg in (0.0, 1e-6, 1e-5, 1e-4):
+            pd, _, gains, _, _ = backward(*AB, gaps, *terms, reg)
+            if pd:
+                return gains
+        return K
 
     def _close(self, xs, us, gaps, AB, pen, tol, limit=0.0):
         """The motion without its last small gaps, and the feedback along it, or None.
@@ -400,16 +416,24 @@ class HMDDP:
         for i in range(o.max_outer):
             tol = max(self.tol, min(o.tol_early, o.tol_early * pen.tau / o.tau0))
             xs, us, gaps, AB, K, ok, it = self._minimize(xs, us, gaps, AB, pen, tol)
-            if self.merge and not ok and len(self.starts) > 1:
+            while self.merge and not ok and len(self.starts) > 1:
                 # Typically a kink of the contact dynamics, where multiple shooting can
                 # zigzag forever with small gaps. Single shooting has no gaps to trade.
-                merged = self._merge(xs, us, K, pen)
-                if merged:
-                    xs, us, gaps = merged
-                    xs, us, gaps, AB, K, ok, more = self._minimize(xs, us, gaps, None, pen, tol)
-                    it += more
+                # An unstable motion may not survive a simulation from x0 to the end. Then
+                # phases are joined in pairs, which only doubles their length, and the motion
+                # is optimized before the next try.
+                gains = self._feedback(xs, us, gaps, AB, pen, K)
+                merged = self._merge(xs, us, gains, pen)
+                if not merged and len(self.starts) > 3:
+                    merged = self._merge(xs, us, gains, pen, phases=len(self.starts) // 2)
+                if not merged:
+                    break
+                xs, us, gaps = merged
+                xs, us, gaps, AB, K, ok, more = self._minimize(xs, us, gaps, None, pen, tol)
+                it += more
             c = p.path(xs[:-1], us)
-            pen.update(c, p.terminal(xs[-1], self.dyn))
+            if ok:  # the update holds at a minimum only; elsewhere the multipliers can run away
+                pen.update(c, p.terminal(xs[-1], self.dyn))
             viol, term = self._errors(xs, us)
             comp = float(np.abs(pen.lam * c).max())
             if o.verbose:

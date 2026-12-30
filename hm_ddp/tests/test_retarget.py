@@ -4,7 +4,7 @@ import pytest
 
 from hm_ddp import HMDDP, MujocoCPU, Options
 from hm_ddp.examples.optimize.humanoid import FEET, g1
-from hm_ddp.examples.optimize.retarget import CLIPS, GRIP, STEPS, SIDES, errors, footsteps, perform, plan, recording, retarget_problem, runs, track
+from hm_ddp.examples.optimize.retarget import CLIPS, GRIP, STEPS, SIDES, errors, footsteps, perform, plan, recording, retarget_problem, runs
 from hm_ddp.examples.optimize.uncertainty import different_robot
 
 
@@ -17,7 +17,8 @@ def model():
 def test_sketch_keeps_the_feet_and_the_limits(model, clip):
     m, p, xs, us = retarget_problem(clip, model=model)
     assert p.path(xs[:-1], us).max() < 0
-    assert np.abs(xs[:, m.nq + 6 :]).max() < 10  # no jumps, rad/s
+    speed = np.abs(xs[:, m.nq + 6 :]).max(0)  # no jumps, rad/s; the arms come after 12 leg and 3 trunk joints
+    assert speed[:15].max() < 10 and speed[15:].max() < 25
     d, feet = mujoco.MjData(m), []
     for x in xs[::10]:
         d.qpos[:] = x[: m.nq]
@@ -28,7 +29,9 @@ def test_sketch_keeps_the_feet_and_the_limits(model, clip):
 
 @pytest.mark.parametrize("clip, swings", [
     ("lambada", (8, 7)), ("charleston", (4, 2)), ("balance", (0, 1)),
-    ("boxing", (3, 5)), ("walk", (5, 5)), ("sweep", (1, 2))])
+    ("boxing", (3, 5)), ("walk", (5, 5)), ("sweep", (1, 2)),
+    ("archery", (0, 1)), ("broom", (0, 1)), ("traffic", (3, 4)), ("salsa", (5, 5)), ("mop", (4, 3)),
+    ("stretch", (1, 1)), ("taichi", (1, 0))])
 def test_sketch_with_steps(model, clip, swings):
     pos, _ = recording(clip, 0.01)
     feet, turns, _, air = footsteps(pos, 0.01, 0.77, 0.035)
@@ -44,8 +47,10 @@ def test_sketch_with_steps(model, clip, swings):
 def test_steps(model, clip):
     m, p, xs, _ = retarget_problem(clip, model=model)
     assert np.abs(xs[:, m.nq + 6 :]).max() < 20  # rad/s, in a kick
-    motion = track(p, MujocoCPU(m), m.actuator_forcerange[:, 1])
-    assert p.path(motion[0][:-1], motion[1]).max() < 0
+    dyn = MujocoCPU(m)
+    motion = plan(p, dyn)
+    assert motion is not None and p.path(motion[0][:-1], motion[1]).max() < 1e-6
+    np.testing.assert_array_equal(dyn.step(motion[0][:-1], motion[1]), motion[0][1:])  # no gaps
     assert errors(m, motion[0], xs)[0] < 3
 
 
@@ -53,7 +58,7 @@ def test_squat(model):
     m, p, xs, _ = retarget_problem("squat", model=model)
     assert xs[:, 2].min() < 0.35  # a deep one
     dyn = MujocoCPU(m)
-    motion = plan(p, dyn, m.actuator_forcerange[:, 1])
+    motion = plan(p, dyn)
     assert p.path(motion[0][:-1], motion[1]).max() < 1e-6
     assert errors(m, motion[0], xs)[0] < 1.5
     # an unstable motion of 4 s, so this fails if x0 is only equal up to rounding

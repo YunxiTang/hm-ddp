@@ -72,11 +72,21 @@ def test_solves_without_jacobians_and_with_uneven_phases():
 def test_restarts_get_past_a_blocked_point():
     m, p, xs, us, options = systems.quadrotor3d()
     dyn, options = MujocoCPU(m, nthread=2), dataclasses.replace(options, phases=60)
-    r = HMDDP(dyn, p, dataclasses.replace(options, restarts=0)).solve(xs, us)
-    assert r.status == "infeasible" and r.restarts == 0
     solver = HMDDP(dyn, p, options)
+    solve, guesses = solver._solve, []
+
+    def blocked_at_first(guess, *args):
+        # the solver gets through from this guess, so its first try is only marked as blocked
+        guesses.append(guess)
+        r = solve(guess, *args)
+        if len(guesses) == 1:
+            r.status, r.max_violation = "infeasible", 1.0
+        return r
+
+    solver._solve = blocked_at_first
     r = solver.solve(xs, us)
-    assert r.converged and r.restarts >= 1 and r.max_violation < 1e-6
+    assert r.converged and r.restarts == len(guesses) - 1 >= 1 and r.max_violation < 1e-6
+    assert np.abs(guesses[1] - xs).max() > 0.05  # the next try starts elsewhere
     # the changes are random but repeatable, and keep both ends in place
     y, z = (solver._shake(xs, np.random.default_rng(3)) for _ in range(2))
     np.testing.assert_array_equal(y, z)

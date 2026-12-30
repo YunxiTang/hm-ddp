@@ -110,7 +110,7 @@ search as the exact ones.
 Each inequality $c \le 0$ has a multiplier $\lambda > 0$ and contributes
 
 $$
-P(c) = \lambda\, w\, \phi(c / w), \qquad w = \frac{\tau}{\max(1, \lambda)},
+P(c) = \lambda\, w\, \phi(c / w), \qquad w = \tau \min(\lambda, 1 / \lambda),
 $$
 
 $$
@@ -127,14 +127,23 @@ $$
   $\partial P / \partial c = \lambda\, \phi'(c/w)$ equals $\lambda$ at $c = 0$.
 - Derivatives used in the expansion: $P' = \lambda \phi'(c/w)$, $P'' = (\lambda / w)\, \phi''(c/w)$.
 
-**Multiplier update** (first order, after each inner solve):
+**Multiplier update** (first order, after each inner solve that converged):
 
 $$\lambda \leftarrow \max\big(\lambda\, \phi'(c / w),\ 10^{-10}\big)$$
 
-With $w = \tau / \max(1, \lambda)$, a satisfied constraint ends with
+With this $w$, a satisfied constraint ends with
 $\lambda |c| < \tau$ after the update, so $\tau$ **bounds the complementarity error**, as
 the barrier parameter does in an interior-point method, and it can shrink at every outer
 iteration.
+
+A small multiplier does not weaken the penalty on a violation: its curvature
+$(\lambda / w)\, \phi''$ is at least $1 / \tau$, as in the classic augmented Lagrangian. With
+$w = \tau$ for $\lambda < 1$ it would vanish along with $\lambda$, and a limit that was once far
+away could later be broken at no cost.
+
+The update holds at a minimum of $\mathcal J$. After an inner solve that stalled, the
+multipliers stay as they are and only $\tau$ shrinks. Otherwise the multiplier of a violated
+constraint grows with its own square and can run away within a few rounds.
 
 ### Equalities
 
@@ -162,7 +171,7 @@ for i = 1 .. max_outer:
     tol = max(tol_min, min(tol_early, tol_early · τ / τ0))   # inner tolerance tightens with τ
     (x, u) = inner iLQR solve of 𝒥 with λ, τ fixed           # section 6
     if the inner solve stalled and merging is on: merge phases, solve again   # section 7
-    update λ, λ_eq                                          # section 4
+    if the inner solve converged: update λ, λ_eq            # section 4
     viol = max(c, 0), term = |h(x_N)|, comp = max |λ c|
     if inner converged and max(viol, term, comp) < con_tol: return "converged"
     if max(viol, term) has not halved in `stall` iterations and is > stall_tol:
@@ -279,19 +288,21 @@ remaining gaps**, taken from the quadratic model of the value function at each p
 $j$:
 
 $$
-m(\alpha) = \mathcal J\big(x(\alpha), u(\alpha)\big) + \sum_j p_j^\top g_j(\alpha) + \frac{\gamma}{2}\sum_j g_j(\alpha)^\top V_j\, g_j(\alpha),
+m(\alpha) = \mathcal J\big(x(\alpha), u(\alpha)\big) + \sum_j p_j^\top g_j(\alpha) + \frac{\gamma}{2}\sum_j g_j(\alpha)^\top W_j\, g_j(\alpha),
 \qquad p_j = v_j + V_j\, \delta x_j,
 $$
 
-with $\gamma = $ `gap_factor` $= 10$. Here $p_j$ acts as the multiplier of the gap
+with $\gamma = $ `gap_factor` $= 10$ and $W_j$ the Hessian $V_j$ at the first step of the inner solve. Here $p_j$ acts as the multiplier of the gap
 constraint. The step is a descent direction for $m$, and unlike an $\ell_1$ penalty on the
 gaps, $m$ does not reject good steps because of their second-order gaps. The quadratic term
 is raised by $\gamma$ because the model hardly prices gaps in some directions; 10 and 100
-work alike.
+work alike. $W_j$ stays fixed within an inner solve: near a contact that just opens or closes,
+$V_j$ can be a million times larger for a single step. Priced with that, closing a gap
+would be worth ruining the motion, and the next step would no longer see a reason to repair it.
 
 **Armijo test** with $c = 10^{-4}$ and a noise allowance at rounding level:
 
-$$m(\alpha) \le m(0) + c\,\alpha\, \min\!\big(s - \textstyle\sum_j p_j^\top g_j - \gamma \sum_j g_j^\top V_j g_j,\ 0\big) + \text{noise}.$$
+$$m(\alpha) \le m(0) + c\,\alpha\, \min\!\big(s - \textstyle\sum_j p_j^\top g_j - \gamma \sum_j g_j^\top W_j g_j,\ 0\big) + \text{noise}.$$
 
 Among the step sizes that pass, the one with the **lowest merit** is taken. If none
 passes, $\mu$ grows and the iteration is repeated.
@@ -340,11 +351,17 @@ one walk with all gaps below $10^{-8}$ ended 0.7 m from the plan when its contro
 With contacts, the kinks of the dynamics (touching, sticking, slipping) can make multiple
 shooting zigzag forever with small gaps. When the inner loop stalls:
 
-1. Simulate from $x_0$ as one phase with the latest feedback gains and no feedforward
-   ($\alpha = 0$): $u_t = \bar u_t + K_t (x_t \ominus \bar x_t)$. This closes all gaps.
+1. Simulate from $x_0$ as one phase with feedback and no feedforward
+   ($\alpha = 0$): $u_t = \bar u_t + K_t (x_t \ominus \bar x_t)$. This closes all gaps. The gains
+   come from a backward pass with as little damping as possible, since those of the last failed
+   step are damped so much that they are almost zero.
 2. Accept if the objective rises by less than $0.1\,(1 + |\mathcal J|)$; otherwise keep
    the phases. A legged robot often falls in this simulation, and must not be accepted then.
-3. Continue the inner solve with one phase (single shooting has no gaps to trade).
+3. If it is refused, join the phases in pairs with the same simulation and the same test, which
+   closes every other gap. The error of an unstable motion grows exponentially with the
+   simulated length, and this only doubles it.
+4. Continue the inner solve with the phases that are left (single shooting has no gaps to
+   trade). If it stalls again, go back to step 1. The loop ends if both are refused.
 
 Merging is on by default only for float64 backends (`Options.merge = None`), because it
 gives up batching over phases, which a GPU backend needs, and in float32 small steps are

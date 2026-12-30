@@ -50,12 +50,12 @@ Notes:
 - `sharpa_cube` (not rendered by default) lets the Sharpa Wave hand turn a cube by 90 degrees
   and shows it at 0, 1/3 and 2/3 of the turn and at the end, side by side (`SHIFT`, since the
   hand is fixed to the world). It needs `examples/contact/inhand.py`.
-- `g1_squat`, `g1_reach_down`, `g1_twist`, `g1_golf`, `g1_scoop`, `g1_wash`, `g1_lambada` and `g1_charleston` plan a retargeted human motion
+- `g1_squat`, `g1_reach_down`, `g1_twist`, `g1_scoop`, `g1_wash`, `g1_lambada` and `g1_charleston` plan a retargeted human motion
   (`examples/optimize/retarget.py`) and let the robot perform it under MPC, also ignoring planning
   times. `key_frames` picks the poses: the start, each pose farthest from the start, the
   closest one between two of those, and the end (one farthest pose also gets the poses
   halfway to it and halfway back; with more than five poses, five are picked as far apart as
-  possible instead, as for `g1_golf` and `g1_wash`; for the dances, always so and at least a sixth of
+  possible instead, as for `g1_wash`; for the dances, always so and at least a sixth of
   the clip apart). The poses are spread sideways (`SPREAD`) because the
   robot stays in place.
 - Strobe frames per system are set in `STROBE` in `export_scenes.py`.

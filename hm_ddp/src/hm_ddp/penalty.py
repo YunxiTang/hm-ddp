@@ -9,9 +9,12 @@ which is a relaxed log barrier with its wall shifted from 0 to ``w`` and scaled
 by ``lam``. Since phi(0) = 0 and phi'(0) = 1, updating ``lam <- lam * phi'(c / w)``
 is an augmented Lagrangian step. The quadratic part accepts infeasible iterates.
 
-The wall distance is ``w = tau / max(1, lam)``. After an update, any satisfied
+The wall distance is ``w = tau * min(lam, 1 / lam)``. After an update, any satisfied
 constraint then has ``lam * |c| < tau``, so ``tau`` bounds the complementarity
 error as in an interior-point method and can shrink on every outer iteration.
+A small ``lam`` does not weaken the penalty on a violation: its curvature stays at
+least ``1 / tau``, as in the classic augmented Lagrangian.
+Otherwise a limit that was once far away could later be broken at no cost.
 
 An equality ``e == 0`` uses ``lam * e + e^2 / (2 * tau_eq)``, where ``tau_eq``
 follows ``tau`` down to a floor.
@@ -41,7 +44,7 @@ class AugmentedBarrier:
 
     def ineq(self, c):
         """Value, first and second derivatives with respect to ``c``."""
-        w = self.tau / np.maximum(1.0, self.lam)
+        w = self.tau * np.minimum(self.lam, 1 / self.lam)
         v, d1, d2 = self._phi(c / w)
         return self.lam * w * v, self.lam * d1, self.lam / w * d2
 

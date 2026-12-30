@@ -123,7 +123,10 @@ def clip(name, threads, latency):
     name = name.removeprefix("g1_")
     m = different_robot(humanoid.g1(), "torso_link", friction=retarget.GRIP)
     _, p, _, _ = retarget.retarget_problem(name, m)
-    xs, us = retarget.plan(p, MujocoCPU(m, nthread=threads), m.actuator_forcerange[:, 1])
+    motion = retarget.plan(p, MujocoCPU(m, nthread=threads))
+    if motion is None:
+        raise RuntimeError(f"{name}: no valid motion found")
+    xs, us = motion
     robot = humanoid.g1(soft=False, timestep=0.002)
     x, u, times, up = retarget.perform(p, MujocoCPU(m, nthread=threads, central=False), (xs, us), robot,
                                        latency=latency)

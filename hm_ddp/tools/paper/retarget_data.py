@@ -3,7 +3,7 @@
     cd hm_ddp && uv run python tools/paper/retarget_data.py OUT.npz [clip ...]
 
 Saved per clip: the RMS joint error over time of the plan and of the performed motion to
-the fitted one, the plan's cost before (MPC run) and after optimization, and the joint
+the fitted one, the plan's cost, and the joint
 angles of the fit, the plan and the performance, without a push. Planning times are ignored in the performance (see mpc_data.py).
 """
 
@@ -28,17 +28,16 @@ def run(clip):
     _, p, fit, _ = R.retarget_problem(clip, m)
     dyn = MujocoCPU(m)
     t0 = time.perf_counter()
-    guess = R.track(p, dyn, m.actuator_forcerange[:, 1])
-    xs, us = R.plan(p, dyn, m.actuator_forcerange[:, 1])
+    xs, us = R.plan(p, dyn)
     seconds = time.perf_counter() - t0
     robot = R.g1(soft=False, timestep=0.002)
     done, _, times, up = R.perform(p, MujocoCPU(m, central=False), (xs, us), robot, latency=0.0)
-    costs = np.array([p.cost(*guess, dyn), p.cost(xs, us, dyn)])
-    print(f"{clip}: cost {costs[0]:.3f} -> {costs[1]:.3f}, planned in {seconds:.0f} s, "
+    cost = p.cost(xs, us, dyn)
+    print(f"{clip}: cost {cost:.3f}, planned in {seconds:.0f} s, "
           f"{'stood' if up else 'FELL'}, RMS {R.errors(m, done, fit)[0]:.1f} deg", flush=True)
     return {"plan_err": joint_error(m, xs, fit), "done_err": joint_error(m, done, fit),
             "q_fit": fit[:, 7 : m.nq], "q_plan": xs[:, 7 : m.nq], "q_done": done[:, 7 : m.nq],
-            "costs": costs, "info": np.array([m.opt.timestep, seconds, up])}
+            "cost": np.array(cost), "info": np.array([m.opt.timestep, seconds, up])}
 
 
 if __name__ == "__main__":
