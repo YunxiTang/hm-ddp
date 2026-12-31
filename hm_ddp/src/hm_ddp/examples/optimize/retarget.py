@@ -50,12 +50,17 @@ GRADUAL_SOLIMP = (0.001, 0.95, 0.02)
 PHASE = 5  # time steps per phase at the start of a solve
 GRIP = 0.8  # share of the friction that the plans rely on
 CMU_SCALE = 0.0254 / 0.45  # the length unit of the CMU recordings in metres
+LAFAN_ROT = np.array([[0, 1, 0], [0, 0, 1], [1, 0, 0]], float)  # LAFAN1 local axes -> G1 (x fwd, y left, z up)
+LAFAN_ALIASES = {"LeftToeBase": "LeftToe", "RightToeBase": "RightToe",
+                 "LeftToeBaseEnd": "LeftToeEnd", "RightToeBaseEnd": "RightToeEnd",
+                 "LeftHandIndex1End": "LeftHandEnd", "RightHandIndex1End": "RightHandEnd",
+                 "Neck1": "Neck"}
 
 
 class Bvh:
     """World positions and rotations of the joints in a BVH file, with z up and x forward."""
 
-    def __init__(self, filename, scale=CMU_SCALE):
+    def __init__(self, filename, scale=None):
         words = Path(filename).read_text().split()
         motion = words.index("MOTION")
         self.names, parent, offset, channels, open_ = [], [], [], [], []
@@ -80,6 +85,9 @@ class Bvh:
                 channels[open_[-1]] = words[i + 2 : i + 2 + n]
                 i += 1 + n
             i += 1
+        self.lafan = "LeftToe" in self.names and "LeftToeBase" not in self.names
+        if scale is None:
+            scale = 0.01 if self.lafan else CMU_SCALE
         n, self.dt = int(words[motion + 2]), float(words[motion + 5])
         values = np.array(words[motion + 6 :], float).reshape(n, -1).T
         k, pos, rot = 0, [], []
@@ -100,6 +108,8 @@ class Bvh:
         P = np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0]])  # from y up to z up
         self.pos = np.stack(pos, 1) @ P.T * scale
         self.rot = P @ np.stack(rot, 1) @ P.T
+        if self.lafan:
+            self.rot = self.rot @ LAFAN_ROT
 
     def clip(self, start, end, dt, speed=1.0, ease=0.5):
         """Positions and rotations as {joint: (N+1, ...)} every ``dt`` seconds, slightly smoothed.
@@ -115,7 +125,13 @@ class Bvh:
         W /= W.sum(1, keepdims=True)
         pos, rot = np.einsum("tn,nji->tji", W, self.pos), np.einsum("tn,njik->tjik", W, self.rot)
         U, _, V = np.linalg.svd(rot)  # back to rotations
-        return {n: pos[:, i] for i, n in enumerate(self.names)}, {n: (U @ V)[:, i] for i, n in enumerate(self.names)}
+        p = {n: pos[:, i] for i, n in enumerate(self.names)}
+        r = {n: (U @ V)[:, i] for i, n in enumerate(self.names)}
+        if self.lafan:
+            for dst, src in LAFAN_ALIASES.items():
+                if dst not in p and src in p:
+                    p[dst], r[dst] = p[src], r[src]
+        return p, r
 
 
 def recording(clip, dt, speed=None):
