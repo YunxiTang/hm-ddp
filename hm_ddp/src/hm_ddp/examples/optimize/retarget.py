@@ -190,14 +190,14 @@ def footsteps(pos, dt, scale, ankle, width=(0.19, 0.34), still=0.35, low=0.04, l
             if other[a - 2 * both : a + 1].all():
                 continue
             b = a + np.argmax(other[a:])  # the other foot lands
-            if (b - a) * dt > 0.2:
-                raise ValueError(f"both feet are in the air for {(b - a) * dt:.2f} s, {a * dt:.2f} s into the clip")
-            foot[a : (a + b) // 2 + both] = other[(a + b) // 2 - both : b] = True
+            if (b - a) * dt <= 0.12:  # bridge tiny gaps; preserve genuine flight phases (> 0.12 s)
+                foot[a : (a + b) // 2 + both] = other[(a + b) // 2 - both : b] = True
     on = np.stack(on, 1)
+    flight = ~on.any(1)
     beside = np.abs((pos["LeftFoot"] - pos["RightFoot"])[:, 0]) * scale < 0.2
     gap = (pos["LeftFoot"] - pos["RightFoot"])[:, 1]
     turning = gap.min() < -0.15  # person turns far enough that left/right swap along world y
-    if turning:
+    if turning or not beside.any() or not on.all(1).any():
         places = [pos[f"{S}Foot"] * scale for _, S in SIDES]
         diff = places[0][:, :2] - places[1][:, :2]
         dist = np.linalg.norm(diff, axis=1, keepdims=True)
@@ -207,7 +207,7 @@ def footsteps(pos, dt, scale, ankle, width=(0.19, 0.34), still=0.35, low=0.04, l
         scales = np.array([scale, scale, scale])
     else:
         near, far = gap[beside].min(), gap[on.all(1)].max()
-        side = min(scale, (width[1] - width[0]) / (far - near))
+        side = min(scale, (width[1] - width[0]) / max(far - near, 1e-6))
         shift = max(0, width[0] - side * near) / 2  # people put their feet closer together than G1 can
         scales = np.array([scale, side, scale])
         places = [pos[f"{S}Foot"] * scales + [0, shift * (1 - 2 * i), 0] for i, (_, S) in enumerate(SIDES)]
@@ -234,14 +234,22 @@ def footsteps(pos, dt, scale, ankle, width=(0.19, 0.34), still=0.35, low=0.04, l
     soles = feet[:, :, :2] + SOLE * np.stack([np.cos(turns), np.sin(turns)], -1)
     span = soles[:, 1] - soles[:, 0]
     hips = pos["Hips"][:, :2] * scales[:2] - soles[:, 0]
-    share = np.clip((hips * span).sum(1) / (span**2).sum(1), 0.1, 0.9)
-    known = ~on.all(1)
-    share[known] = on[known, 1]
+    share = np.clip((hips * span).sum(1) / np.maximum((span**2).sum(1), 1e-6), 0.1, 0.9)
+    single = on.sum(1) == 1
+    share[single] = on[single, 1]
+    known = single.copy()
     for a, b in runs(on.all(1)):
         margin = round(0.15 / dt)
         known[a + (margin if a else 0) : b - (margin if b < N else 0)] = True
-    share = np.interp(np.arange(N), np.flatnonzero(known), share[known])
-    return feet, turns, pendulum(soles[:, 0] + share[:, None] * span, 0.66, dt), air
+    if known.any():
+        share = np.interp(np.arange(N), np.flatnonzero(known), share[known])
+    com = pendulum(soles[:, 0] + share[:, None] * span, 0.66, dt)
+    # During flight (both feet off the floor), CoM moves at constant horizontal velocity
+    for a, b in runs(flight):
+        if a > 0 and b < N:
+            s = (np.arange(b - a) + 1)[:, None] / (b - a + 1)
+            com[a:b] = (1 - s) * com[a - 1] + s * com[b]
+    return feet, turns, com, air
 
 
 def fit(m, pos, rot, q0, steps=False):
@@ -281,12 +289,24 @@ def fit(m, pos, rot, q0, steps=False):
     flat = (30 - 27 * air) * (1 - high) + 0.3 * high  # a foot that is high up may hang down
     margin, gap = (0.1, 0.04) if steps else (0.03, 0.022)  # [rad] and [m], the planner wants 0 and 0.02
     lo, hi = m.jnt_range[1:].T + np.array([[margin], [-margin]])
+    flight = (air > 0).all(1)
     if steps:
         joint = lambda name: m.joint(f"{name}_joint").qposadr[0] - 7
         lo[[joint("left_knee"), joint("right_knee")]] = 0.15  # a straight knee cannot lift or lower the body
         lo[joint("left_shoulder_roll")], hi[joint("right_shoulder_roll")] = 0.3, -0.3  # hands pass beside the hips
         hi[joint("waist_pitch")] -= 0.1
         heights = np.minimum(heights, 0.74)
+        # During genuine flight phases, follow a gravity parabola above stance height
+        dt = m.opt.timestep
+        for a, b in runs(flight):
+            if a > 0 and b < n:
+                T = (b - a) * dt
+                t_rel = (np.arange(b - a) + 0.5) * dt
+                z0, z1 = heights[a - 1], heights[b]
+                v0 = (z1 - z0) / T + 0.5 * 9.81 * T
+                heights[a:b] = z0 + v0 * t_rel - 0.5 * 9.81 * t_rel**2
+                feet[a:b, :, 2] = np.maximum(feet[a:b, :, 2], heights[a:b, None] - 0.65)
+        flat[flight] = np.minimum(flat[flight], 1.0)
     rest, q, out = q0[7:].copy(), q0.copy(), []
     Jp, Jr, Js = np.zeros((3, nv)), np.zeros((3, nv)), np.zeros((3, nv))
     pelvis, torso = m.body("pelvis").id, m.body("torso_link").id
@@ -307,13 +327,14 @@ def fit(m, pos, rot, q0, steps=False):
                 res.append(weight * np.atleast_1d(e))
                 jac.append(weight * np.atleast_2d(J))
 
+            w_foot = 10.0 if flight[t] else 100.0
             for i, s in enumerate(soles):
                 mujoco.mj_jacSite(m, d, Jp, Jr, s)
-                add(100, feet[t, i] - d.site_xpos[s], Jp)
+                add(w_foot, feet[t, i] - d.site_xpos[s], Jp)
                 a, b = np.cos(turns[t, i]), np.sin(turns[t, i])
                 add(flat[t, i], turn(d.site_xmat[s].reshape(3, 3), np.array([[a, -b, 0], [b, a, 0], [0, 0, 1]])), Jr)
             mujoco.mj_jacBody(m, d, Jp, Jr, pelvis)
-            add(10, heights[t] - d.xpos[pelvis, 2], Jp[2])
+            add(20 if flight[t] else 10, heights[t] - d.xpos[pelvis, 2], Jp[2])
             add(1, turn(d.xmat[pelvis].reshape(3, 3), rot["Hips"][t]), Jr)
             mujoco.mj_jacBody(m, d, None, Jr, torso)
             add(3, turn(d.xmat[torso].reshape(3, 3), rot["Spine1"][t]), Jr)
