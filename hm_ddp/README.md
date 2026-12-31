@@ -4,6 +4,8 @@
 solvers that used to be in `ddp/` (see the git history), with one penalty and one outer loop in
 place of their augmented Lagrangian (AL) and relaxed-barrier stages.
 
+![All 36 solved Unitree G1 motions performed together in one scene](docs/teaser_36.png)
+
 | Tasks | Reference |
 | --- | --- |
 | [Classic control](#classic-control) | [Setup](#setup) |

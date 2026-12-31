@@ -12,6 +12,12 @@
   <a href="hm_ddp/docs/algorithm.md">Algorithm</a>
 </p>
 
+<p align="center">
+  <img src="hm_ddp/docs/teaser_36.png" width="100%" alt="All 36 solved Unitree G1 motions performed together in one scene">
+  <br>
+  <sub>All 36 solved Unitree G1 motions — three flips, walking and 32 human motions — performed together in one scene.</sub>
+</p>
+
 ## Highlights
 
 - **One solver for every task:** dynamics, torque, joint, obstacle and self-collision limits in one method.

@@ -44,7 +44,7 @@ nav a{text-decoration:none;padding-block:9px}
 h1{padding-top:clamp(18px,2.4vw,36px)}
 .by{font-size:20px;margin-top:clamp(12px,1.4vw,20px)}
 /* The top of the picture is empty, so the title may reach into it */
-#hero{max-width:2100px;margin:clamp(-70px,-3vw,0px) auto 0;aspect-ratio:3;object-fit:cover;position:relative;z-index:-1;-webkit-mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000);mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000)}
+#hero{max-width:2100px;margin:clamp(-70px,-3vw,0px) auto 0;aspect-ratio:2.5;object-fit:contain;background:#fff;position:relative;z-index:-1;-webkit-mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000);mask:linear-gradient(90deg,#0000,#000 3% 97%,#0000)}
 .lead{align-items:start;margin-top:clamp(-40px,-2vw,0px);padding-bottom:clamp(44px,5vw,80px)}
 .lead p{font-size:20px;line-height:1.45}
 .lead .note{font-size:16px;margin-top:12px}
@@ -116,12 +116,12 @@ dialog::backdrop{background:#1b1c1ee6}
 <h1>From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking</h1>
 <p class="by"><a href="https://yunxitang.github.io">Yunxi Tang</a>, The Chinese University of Hong Kong</p>
 </div></div>
-<video id="hero" muted loop playsinline autoplay poster="media/hero_frontflip.jpg" src="media/hero_frontflip.mp4#t=1.9" aria-label="Seven Unitree G1 robots in a row show successive moments of one flip"></video>
+<video id="hero" muted loop playsinline autoplay poster="media/hero_teaser.jpg" src="media/hero_teaser.mp4" aria-label="Thirty-six Unitree G1 robots performing all solved motions simultaneously"></video>
 <div class="band"><div class="in split lead">
 <div><p>HM-iLQR is a constrained trajectory optimizer for robots, in Python on MuJoCo. It plans whole motions within torque, joint and collision limits, and also runs as model predictive control.</p>
 <a class="go" href="https://github.com/YunxiTang/hm-ddp">View on GitHub</a><a class="go two" href="#tasks">See all tasks</a></div>
-<div><div class="switch" id="flips" role="group" aria-label="Flip"><button aria-pressed="true" data-v="frontflip">Forward flip</button><button aria-pressed="false" data-v="sideflip">Side flip</button><button aria-pressed="false" data-v="backflip">Backflip</button></div>
-<p class="note">One solved trajectory, drawn seven times, 0.14 s apart: light is early, full colour is late.</p></div>
+<div><div class="switch" id="flips" role="group" aria-label="Hero view"><button aria-pressed="true" data-v="teaser">All 36 motions</button><button aria-pressed="false" data-v="frontflip">Forward flip</button><button aria-pressed="false" data-v="sideflip">Side flip</button><button aria-pressed="false" data-v="backflip">Backflip</button></div>
+<p class="note" id="hero-note">All 36 solved Unitree G1 motions — three flips, walking and 32 human motions — performed together in one scene.</p></div>
 </div></div>
 </header>
 
@@ -228,10 +228,13 @@ const pick=(box,f)=>box.addEventListener('click',e=>{const b=e.target.closest('b
 label();vids.forEach(v=>eye.observe(v));
 pick($('#kind'),b=>{kind=b.dataset.k;label();seen.forEach(v=>{load(v);play(v)})});
 
-// Each video starts in mid-flip [s], at the frame of its poster
+// Each flip video starts in mid-flip [s], at the frame of its poster
 const AIR={frontflip:1.9,sideflip:1.87,backflip:1.84};
+const HERO_NOTE={
+ teaser:'All 36 solved Unitree G1 motions — three flips, walking and 32 human motions — performed together in one scene.',
+ flip:'One solved trajectory, drawn seven times, 0.14 s apart: light is early, full colour is late.'};
 const hero=$('#hero');if(calm){hero.autoplay=false;hero.pause()}
-pick($('#flips'),b=>{const s='media/hero_'+b.dataset.v;hero.poster=s+'.jpg';hero.src=s+'.mp4#t='+AIR[b.dataset.v];play(hero)});
+pick($('#flips'),b=>{const v=b.dataset.v,s='media/hero_'+v;hero.poster=s+'.jpg';hero.src=s+'.mp4'+(AIR[v]?'#t='+AIR[v]:'');$('#hero-note').textContent=v==='teaser'?HERO_NOTE.teaser:HERO_NOTE.flip;play(hero)});
 
 const box=$('#both');
 $('#gallery').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const i=info[t.dataset.id];
