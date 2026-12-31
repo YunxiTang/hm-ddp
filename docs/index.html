@@ -150,7 +150,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <section class="band dark pad"><div class="in">
 <h2>Checked apart from the solver</h2>
 <div class="facts">
-<div><b id="count">46</b><p>tasks with a solved trajectory, each also carried out to the end in a finer simulation</p></div>
+<div><b id="count">50</b><p>tasks with a solved trajectory, each also carried out to the end in a finer simulation</p></div>
 <div><b>8×10<sup>−9</sup></b><p>largest gap left between two steps of any solution</p></div>
 <div><b>7×10<sup>−7</sup></b><p>most that any limit is exceeded, in the units of that limit</p></div>
 <div><b>14 ms</b><p>for one whole-body plan of G1 while walking, on an 18-core Mac; a new one is due every 20 ms</p></div>
@@ -180,7 +180,7 @@ uv run python -m hm_ddp.examples.both g1_lambada</code></pre><button id="copy">C
 </main>
 <footer class="band"><div class="in">
 <p>Made by <a href="https://yunxitang.github.io">Yunxi Tang</a>, postdoctoral fellow in robotics at the BMT Lab, Department of Mechanical and Automation Engineering, The Chinese University of Hong Kong. <a href="https://github.com/YunxiTang">GitHub profile</a></p>
-<p>Recorded motions: the data used in this project was obtained from <a href="https://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217. The numbers in the captions are its recordings.</p>
+<p>Recorded motions: CMU data from <a href="https://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a> (NSF EIA-0196217; numbers in captions are its recordings) and <a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">Ubisoft LAFAN1</a> (CC BY-NC-ND 4.0).</p>
 <p>Simulated with <a href="https://mujoco.org">MuJoCo</a>, rendered with <a href="https://www.blender.org">Blender</a>. Most robot models are from MuJoCo Menagerie.</p>
 </div></footer>
 
@@ -204,6 +204,9 @@ const KINDS=[
   G1('weights','Lift weights','79_93'),G1('fishing','Fishing','79_34'),G1('dig','Dig','79_04'),G1('rake','Rake','79_87',60),G1('chop','Chopping wood','79_01'),
   G1('swat','Swatting at a bug','76_05'),G1('squat','Squat','13_29'),G1('reach_down','Reach to the foot','13_29'),G1('twist','Trunk twists','13_29'),G1('scoop','Scoop and lift','02_06'),
   G1('wash','Window washing','14_10')]},
+ {t:'LAFAN1 motions',n:4,p:'G1 repeats motions from the Ubisoft LAFAN1 dataset on the softer planning floor, including a forward jump with both feet airborne (29 cm clearance, no helper forces). MPC completes all four.',v:[
+  {id:'g1_lafan_jump',name:'Forward jump',sub:'LAFAN1 jumps1_subject1'},{id:'g1_lafan_dance1',name:'Dance 1',sub:'LAFAN1 dance1_subject1'},
+  {id:'g1_lafan_dance2',name:'Dance 2',sub:'LAFAN1 dance2_subject1'},{id:'g1_lafan_aiming',name:'Aiming',sub:'LAFAN1 aiming1_subject1'}]},
  {t:'Walking',n:3,v:[{id:'g1_steps',name:'G1 takes eight steps'},{id:'quadruped_trot',name:'ANYmal trots'},{id:'quadruped',name:'ANYmal stands up and twists'}]},
  {t:'Manipulation',n:3,v:[{id:'ur5e',name:'UR5e reaches around a ball'},{id:'mobile_manipulator',name:'TidyBot carries a cup'},{id:'push',name:'A ball pushes a box'}]}];
 // Shown iterates of the planar quadrotor: number and largest gap [m], from export_iterates.py
@@ -239,7 +242,7 @@ pick($('#flips'),b=>{const v=b.dataset.v,s='media/hero_'+v;hero.poster=s+'.jpg';
 const box=$('#both');
 $('#gallery').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const i=info[t.dataset.id];
  $('#pair').classList.toggle('wide',!!i.bench);$('#title').textContent=(i.id.startsWith('sharpa')||i.bench?'Sharpa hand: ':'')+i.name;
- $('#pair').innerHTML=(i.only?[['mpc','Closed loop','search and HM-iLQR; there is no solution of the whole motion']]:[['opt','Solution',i.bench?'next to the recorded hand':i.sub?.startsWith('CMU')?'next to the recorded person':'the solved trajectory'],i.search?['mpc','Closed loop','a simulation follows it, corrected by a search'+(i.mpc?'; '+i.mpc:'')]:['mpc','MPC run','a finer simulation follows it'+(i.mpc?'; '+i.mpc:'')]])
+ $('#pair').innerHTML=(i.only?[['mpc','Closed loop','search and HM-iLQR; there is no solution of the whole motion']]:[['opt','Solution',i.bench?'next to the recorded hand':(i.sub?.startsWith('CMU')||i.sub?.startsWith('LAFAN1'))?'next to the recorded person':'the solved trajectory'],i.search?['mpc','Closed loop','a simulation follows it, corrected by a search'+(i.mpc?'; '+i.mpc:'')]:['mpc','MPC run','a finer simulation follows it'+(i.mpc?'; '+i.mpc:'')]])
   .map(([k,n,s])=>`<figure><video muted playsinline controls poster="media/${i.id}_${k}.jpg" src="media/${i.id}_${k}.mp4" aria-label="${i.name}, ${n}"></video><figcaption>${n}<span>: ${s}</span></figcaption></figure>`).join('');
  seen.forEach(v=>v.pause());box.showModal();
  const vs=[...box.querySelectorAll('video')];
