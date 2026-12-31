@@ -12,12 +12,12 @@
 | `41_02.bvh` | navigate - walk forward, backward, sideways, on a diagonal | `walk` |
 | `13_23.bvh` | sweep floor | `sweep` |
 | `18_15.bvh` | chicken dance (2 subjects - subject A) | `chicken` |
-| `79_01.bvh` | chopping wood | none, no solution found |
+| `79_01.bvh` | chopping wood | `chop` |
 | `14_13.bvh` | mop floor | `mop` |
 | `80_19.bvh` | pushing broom | `broom` |
 | `13_26.bvh` | direct traffic, wave | `traffic` |
 | `60_01.bvh` | salsa dance | `salsa` |
-| `61_05.bvh` | salsa dance | none, no solution found |
+| `61_05.bvh` | salsa dance | `salsa2` |
 | `12_04.bvh` | tai chi | `taichi` |
 | `42_01.bvh` | stretch - rotate head, shoulders, arms, legs | `stretch` |
 | `79_86.bvh` | shooting bow and arrow | `archery` |

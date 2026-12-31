@@ -155,6 +155,10 @@ The solution of HM-iLQR for the whole motion, next to the recorded person:
   <tr>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_flex.gif" width="260" alt="Flex the muscles"><br><sub>Flex the muscles</sub></td>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_dig.gif" width="260" alt="Dig"><br><sub>Dig</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_chop.gif" width="260" alt="Chopping wood"><br><sub>Chopping wood</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_salsa2.gif" width="260" alt="Salsa, second motion"><br><sub>Salsa, second motion</sub></td>
   </tr>
 </table>
 

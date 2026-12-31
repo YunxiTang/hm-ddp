@@ -150,7 +150,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <section class="band dark pad"><div class="in">
 <h2>Checked apart from the solver</h2>
 <div class="facts">
-<div><b id="count">42</b><p>tasks with a solved trajectory, each also carried out to the end in a finer simulation</p></div>
+<div><b id="count">44</b><p>tasks with a solved trajectory, each also carried out to the end in a finer simulation</p></div>
 <div><b>8×10<sup>−9</sup></b><p>largest gap left between two steps of any solution</p></div>
 <div><b>7×10<sup>−7</sup></b><p>most that any limit is exceeded, in the units of that limit</p></div>
 <div><b>14 ms</b><p>for one whole-body plan of G1 while walking, on an 18-core Mac; a new one is due every 20 ms</p></div>
@@ -163,7 +163,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <li>It does not find new contacts by itself. Tasks that need a random search or RL to find contacts (Push-T, the Sharpa hand, DexRetargetBench and walking without a step schedule) live on the <code>manipulation</code> branch.</li>
 <li>With contacts, solutions are valid but usually not strictly converged, so cheaper ones may exist.</li>
 <li>The flips depend on the sketch they start from: some take-off speeds do not lead to a valid flip. Only the three flips use temporary pelvis helper forces in their first homotopy stage (faded out to zero before the final solve); the forward flip is solved on the softer planning floor.</li>
-<li>Not every recorded motion works. A golf swing, chopping wood, a second salsa and whirling have no solution with this setup.</li>
+<li>Not every recorded motion works. A golf swing and whirling have no solution with this setup. Chopping wood and a second salsa use the softer planning floor.</li>
 <li>It is made for simulation. Real robots are not its target.</li>
 </ul>
 </div></section>
@@ -195,13 +195,13 @@ const KINDS=[
  {t:'Flight and classic control',n:4,v:[{id:'quadrotor3d',name:'Quadrotor through pillars and balls'},{id:'planar_quadrotor',name:'Planar quadrotor'},{id:'acrobot',name:'Acrobot swing-up'},{id:'cart_double_pendulum',name:'Double pendulum on a cart'}]},
  {t:'Flips',n:3,p:'The backflip and the forward flip start from a sketch, the side flip from a recorded person. Only the three flips use temporary pelvis helper forces in their first stage (faded out to zero before the final solve; no other task uses helper forces). The forward flip is solved on the softer planning floor.',v:[
   {id:'g1_backflip',name:'Backflip',sub:'from a rough sketch'},{id:'g1_frontflip',name:'Forward flip',sub:'from the backflip sketch, played backward'},G1('sideflip','Side flip','90_08')]},
- {t:'Motion tracking',n:4,p:'G1 repeats recorded people within its own limits, all with the same setup, and at full speed unless noted. The skeleton is the person: blue is the left side, orange the right. The MPC run completes all 29 motions (without added planning delay).',v:[
-  G1('lambada','Lambada','55_02'),G1('charleston','Charleston','93_03'),G1('salsa','Salsa','60_01',80),G1('chicken','Chicken dance','18_15'),
+ {t:'Motion tracking',n:4,p:'G1 repeats recorded people within its own limits, at full speed unless noted. The skeleton is the person: blue is the left side, orange the right. Chopping wood and the second salsa use the softer planning floor; the MPC run completes all 31 motions (without added planning delay).',v:[
+  G1('lambada','Lambada','55_02'),G1('charleston','Charleston','93_03'),G1('salsa','Salsa','60_01',80),G1('salsa2','Salsa, second motion','61_05'),G1('chicken','Chicken dance','18_15'),
   G1('boxing','Boxing','13_18'),G1('taichi','Tai chi','12_04'),G1('balance','Balance on one leg','49_19',80),G1('stretch','Stretching','42_01',80),
   G1('walk','Walk forward and sideways','41_02'),G1('mop','Mop the floor','14_13'),G1('sweep','Sweep the floor','13_23'),G1('broom','Push a broom','80_19'),
   G1('traffic','Direct traffic','13_26'),G1('signals','Basketball signals','29_02'),G1('archery','Bow and arrow','79_86'),G1('frisbee','Throw a frisbee','79_92',80),
   G1('violin','Play the violin','79_17'),G1('drums','Play the drums','79_18'),G1('bird','Bird','79_58'),G1('flex','Flex the muscles','79_94'),
-  G1('weights','Lift weights','79_93'),G1('fishing','Fishing','79_34'),G1('dig','Dig','79_04'),G1('rake','Rake','79_87',60),
+  G1('weights','Lift weights','79_93'),G1('fishing','Fishing','79_34'),G1('dig','Dig','79_04'),G1('rake','Rake','79_87',60),G1('chop','Chopping wood','79_01'),
   G1('squat','Squat','13_29'),G1('reach_down','Reach to the foot','13_29'),G1('twist','Trunk twists','13_29'),G1('scoop','Scoop and lift','02_06'),
   G1('wash','Window washing','14_10')]},
  {t:'Walking',n:3,v:[{id:'g1_steps',name:'G1 takes eight steps'},{id:'quadruped_trot',name:'ANYmal trots'},{id:'quadruped',name:'ANYmal stands up and twists'}]},

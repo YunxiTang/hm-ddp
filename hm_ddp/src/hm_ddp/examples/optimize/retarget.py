@@ -36,13 +36,15 @@ CLIPS = {"squat": ("13_29", 31.4, 34.8, 0), "reach_down": ("13_29", 15.2, 18.1, 
          "rake": ("79_87", 0.5, 6.0), "fishing": ("79_34", 0.5, 5.7), "weights": ("79_93", 0.5, 9.0),
          "drums": ("79_18", 0.5, 6.2), "frisbee": ("79_92", 0.5, 4.8),
          "archery": ("79_86", 0.5, 5.2), "broom": ("80_19", 0.5, 7.0), "traffic": ("13_26", 10.0, 16.0),
-         "salsa": ("60_01", 0.5, 4.0), "dig": ("79_04", 0.5, 7.0), "mop": ("14_13", 4.0, 9.0),
-         "stretch": ("42_01", 0.5, 9.0), "taichi": ("12_04", 20.0, 30.0)}
+         "salsa": ("60_01", 0.5, 4.0), "salsa2": ("61_05", 0.5, 4.5), "dig": ("79_04", 0.5, 7.0), "mop": ("14_13", 4.0, 9.0),
+         "stretch": ("42_01", 0.5, 9.0), "taichi": ("12_04", 20.0, 30.0), "chop": ("79_01", 0.2, 4.7, 0)}
 # The clips in which the feet leave their places, and their speeds
 STEPS = {"lambada": 1.0, "charleston": 1.0, "balance": 0.8, "boxing": 1.0, "walk": 1.0, "sweep": 1.0,
-         "archery": 1.0, "broom": 1.0, "traffic": 1.0, "salsa": 0.8, "mop": 1.0, "stretch": 0.8, "taichi": 1.0}
+         "archery": 1.0, "broom": 1.0, "traffic": 1.0, "salsa": 0.8, "salsa2": 1.0, "mop": 1.0, "stretch": 0.8, "taichi": 1.0}
 SLOWER = {"frisbee": 0.8, "rake": 0.6}  # the speeds of clips in which the feet stay in place, if not 1
 THERE_AND_BACK = {"balance"}  # then played backward, since the recording ends on one leg
+GRADUAL = {"chop", "salsa2"}  # clips solved on the softer (2 cm) planning floor
+GRADUAL_SOLIMP = (0.001, 0.95, 0.02)
 PHASE = 5  # time steps per phase at the start of a solve
 GRIP = 0.8  # share of the friction that the plans rely on
 CMU_SCALE = 0.0254 / 0.45  # the length unit of the CMU recordings in metres
@@ -334,6 +336,9 @@ def retarget_problem(clip="squat", model=None, speed=None, steps=None):
     ``steps`` tells if the feet leave their places, and is known for the clips in ``CLIPS``.
     """
     m = model or g1()
+    if isinstance(clip, str) and clip in GRADUAL:
+        soles = [g for g in range(m.ngeom) if m.geom_contype[g] and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_SPHERE]
+        m.geom_solimp[soles, :3] = GRADUAL_SOLIMP
     dt = m.opt.timestep
     q0 = m.key_qpos[0].copy()
     for leg in (7, 13):

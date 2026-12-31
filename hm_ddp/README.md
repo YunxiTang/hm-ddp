@@ -339,6 +339,10 @@ the recorded person. The MPC runs that follow it are in `videos/hm_ilqr`.
   <tr>
     <td align="center"><img src="docs/gifs/g1_flex.gif" width="260" alt="Flex the muscles"><br><sub>Flex the muscles</sub></td>
     <td align="center"><img src="docs/gifs/g1_dig.gif" width="260" alt="Dig"><br><sub>Dig</sub></td>
+    <td align="center"><img src="docs/gifs/g1_chop.gif" width="260" alt="Chopping wood"><br><sub>Chopping wood</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_salsa2.gif" width="260" alt="Salsa, second motion"><br><sub>Salsa, second motion</sub></td>
   </tr>
 </table>
 
@@ -396,17 +400,19 @@ The 29 clips come from 27 recordings of the CMU motion capture database
 | `weights` | 9.0 s | 100 % | 0.299 | 59 s | 0.4 deg | 6 deg | 2.4 deg | 26 deg |
 | `flex` | 7.2 s | 100 % | 0.347 | 118 s | 0.8 deg | 9 deg | 1.7 deg | 15 deg |
 | `dig` | 7.0 s | 100 % | 1.399 | 48 s | 1.2 deg | 9 deg | 1.9 deg | 28 deg |
+| `chop` | 5.0 s | 100 % | 0.731 | 68 s | 1.4 deg | 20 deg | 2.1 deg | 26 deg |
+| `salsa2` | 4.5 s | 100 % | 0.616 | 182 s | 1.8 deg | 10 deg | 2.7 deg | 42 deg |
 
-All 29 clips have a solution, 24 of them at full speed. The errors are joint errors to the fit. Without added planning
-delay (and also at a 20 ms delay, within the 20 ms replanning cycle), MPC completes all 29 clips without pushes. With
+All 31 clips have a solution, 26 of them at full speed (`chop` and `salsa2` use the softer `gradual` planning floor,
+the same 2 cm floor used for the forward flip). The errors are joint errors to the fit. Without added planning
+delay (and also at a 20 ms delay, within the 20 ms replanning cycle), MPC completes all 31 clips without pushes. With
 a 30 ms delay (which misses the next 20 ms cycle), it falls in `twist`, `charleston` and `dig`, and `boxing` ends 35 cm
 from the plan. Each clip was tried at 100, 80 and 60 % speed, and the table shows the highest speed with a solution.
 This was on a Linux PC that other programs also used, so the times are approximate.
 
-Four more clips have no solution at any of these speeds: a golf swing (`64_01`), chopping wood (`79_01`), a second
-salsa (`61_05`) and whirling (`55_01`). The fit of the whirl jumps, because it assumes that the person keeps facing
-one way. An earlier setup, which started from an MPC run along the fit, solved the first three, and `rake` at
-full speed, but not `dig`, and seven of the clips above only at lower speeds.
+Two more clips have no solution at any of these speeds: a golf swing (`64_01`) and whirling (`55_01`). The fit of
+the whirl jumps, because it assumes that the person keeps facing one way. In `golf`, the person pivots on the right
+heel while the fit keeps both feet flat.
 
 <details>
 <summary><b>Notes and limits</b></summary>
@@ -457,6 +463,8 @@ in [Bruce Hahne's BVH conversion](https://github.com/una-dinosauria/cmu-mocap). 
 | `broom` | [80_19](https://mocap.cs.cmu.edu/search.php?subjectnumber=80) | pushing broom | 0.5–7.0 s |
 | `traffic` | [13_26](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | direct traffic, wave | 10.0–16.0 s |
 | `salsa` | [60_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=60) | salsa dance | 0.5–4.0 s |
+| `salsa2` | [61_05](https://mocap.cs.cmu.edu/search.php?subjectnumber=61) | salsa dance | 0.5–4.5 s |
+| `chop` | [79_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | chopping wood | 0.2–4.7 s |
 | `taichi` | [12_04](https://mocap.cs.cmu.edu/search.php?subjectnumber=12) | tai chi | 20.0–30.0 s |
 | `stretch` | [42_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=42) | stretch - rotate head, shoulders, arms, legs | 0.5–9.0 s |
 | `archery` | [79_86](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | shooting bow and arrow | 0.5–5.2 s |
@@ -565,7 +573,7 @@ them, the feedback gains.
 
 - The solutions have been checked apart from the solver: every step follows from the one before
   (within 8e-9), and all limits hold (within 7e-7).
-- MPC completes all 42 tasks (without added planning delay; the four motion tracking clips `twist`, `charleston`,
+- MPC completes all 44 tasks (without added planning delay; the four motion tracking clips `twist`, `charleston`,
   `dig` and `boxing` also pass at 20 ms, within the 20 ms replanning cycle).
 - The small systems and ANYmal go on for 1 s after the end, to show that they stay there.
 - The solutions of the motion tracking clips start from the fitted recording, see `plan` in `retarget.py`.
