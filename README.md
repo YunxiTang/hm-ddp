@@ -166,6 +166,7 @@ The solution of HM-iLQR for the whole motion, next to the recorded person:
   <tr>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_salsa2.gif" width="260" alt="Salsa, second motion"><br><sub>Salsa, second motion</sub></td>
     <td align="center"><img src="hm_ddp/docs/gifs/g1_swat.gif" width="260" alt="Swatting at a bug"><br><sub>Swatting at a bug</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_whirl.gif" width="260" alt="Whirl"><br><sub>Whirl</sub></td>
   </tr>
 </table>
 

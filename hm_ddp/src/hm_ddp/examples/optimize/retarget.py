@@ -38,14 +38,14 @@ CLIPS = {"squat": ("13_29", 31.4, 34.8, 0), "reach_down": ("13_29", 15.2, 18.1, 
          "archery": ("79_86", 0.5, 5.2), "broom": ("80_19", 0.5, 7.0), "traffic": ("13_26", 10.0, 16.0),
          "salsa": ("60_01", 0.5, 4.0), "salsa2": ("61_05", 0.5, 4.5), "dig": ("79_04", 0.5, 7.0), "mop": ("14_13", 4.0, 9.0),
          "stretch": ("42_01", 0.5, 9.0), "taichi": ("12_04", 20.0, 30.0), "chop": ("79_01", 0.2, 4.7, 0),
-         "swat": ("76_05", 0.5, 6.5)}
+         "swat": ("76_05", 0.5, 6.5), "whirl": ("55_01", 0.5, 4.5)}
 # The clips in which the feet leave their places, and their speeds
 STEPS = {"lambada": 1.0, "charleston": 1.0, "balance": 0.8, "boxing": 1.0, "walk": 1.0, "sweep": 1.0,
          "archery": 1.0, "broom": 1.0, "traffic": 1.0, "salsa": 0.8, "salsa2": 1.0, "mop": 1.0, "stretch": 0.8, "taichi": 1.0,
-         "swat": 1.0}
+         "swat": 1.0, "whirl": 1.0}
 SLOWER = {"frisbee": 0.8, "rake": 0.6}  # the speeds of clips in which the feet stay in place, if not 1
 THERE_AND_BACK = {"balance"}  # then played backward, since the recording ends on one leg
-GRADUAL = {"chop", "salsa2"}  # clips solved on the softer (2 cm) planning floor
+GRADUAL = {"chop", "salsa2", "whirl"}  # clips solved on the softer (2 cm) planning floor
 GRADUAL_SOLIMP = (0.001, 0.95, 0.02)
 PHASE = 5  # time steps per phase at the start of a solve
 GRIP = 0.8  # share of the friction that the plans rely on
@@ -180,12 +180,24 @@ def footsteps(pos, dt, scale, ankle, width=(0.19, 0.34), still=0.35, low=0.04, l
     on = np.stack(on, 1)
     beside = np.abs((pos["LeftFoot"] - pos["RightFoot"])[:, 0]) * scale < 0.2
     gap = (pos["LeftFoot"] - pos["RightFoot"])[:, 1]
-    near, far = gap[beside].min(), gap[on.all(1)].max()
-    side = min(scale, (width[1] - width[0]) / (far - near))
-    shift = max(0, width[0] - side * near) / 2  # people put their feet closer together than G1 can
-    scales, air = np.array([scale, side, scale]), np.zeros((N, 2))
+    turning = gap.min() < -0.15  # person turns far enough that left/right swap along world y
+    if turning:
+        places = [pos[f"{S}Foot"] * scale for _, S in SIDES]
+        diff = places[0][:, :2] - places[1][:, :2]
+        dist = np.linalg.norm(diff, axis=1, keepdims=True)
+        push = np.maximum(0.0, width[0] - dist) * 0.5 * (diff / np.maximum(dist, 1e-6))
+        places[0][:, :2] += push
+        places[1][:, :2] -= push
+        scales = np.array([scale, scale, scale])
+    else:
+        near, far = gap[beside].min(), gap[on.all(1)].max()
+        side = min(scale, (width[1] - width[0]) / (far - near))
+        shift = max(0, width[0] - side * near) / 2  # people put their feet closer together than G1 can
+        scales = np.array([scale, side, scale])
+        places = [pos[f"{S}Foot"] * scales + [0, shift * (1 - 2 * i), 0] for i, (_, S) in enumerate(SIDES)]
+    air = np.zeros((N, 2))
     for i, (_, S) in enumerate(SIDES):
-        place, way = pos[f"{S}Foot"] * scales + [0, shift * (1 - 2 * i), 0], pos[f"{S}ToeBase"] - pos[f"{S}Foot"]
+        place, way = places[i], pos[f"{S}ToeBase"] - pos[f"{S}Foot"]
         turn = np.unwrap(np.arctan2(way[:, 1], way[:, 0]))
         path, stand = np.c_[place[:, :2], turn], runs(on[:, i])
         goal, height = np.zeros_like(path), np.full(N, ankle)
@@ -325,6 +337,9 @@ def fit(m, pos, rot, q0, steps=False):
         out.append(q.copy())
     out = np.array(out)
     if steps:  # small jerks of the pose need forces that one standing foot cannot give
+        for t in range(1, n):
+            if np.dot(out[t, 3:7], out[t - 1, 3:7]) < 0:
+                out[t, 3:7] *= -1
         times = np.arange(n) * m.opt.timestep
         W = np.exp(-0.5 * ((times[:, None] - times) / 0.03) ** 2)
         out = W @ out / W.sum(1, keepdims=True)

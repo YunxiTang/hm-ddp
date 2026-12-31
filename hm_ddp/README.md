@@ -406,17 +406,17 @@ The 29 clips come from 27 recordings of the CMU motion capture database
 | `chop` | 5.0 s | 100 % | 0.731 | 68 s | 1.4 deg | 20 deg | 2.1 deg | 26 deg |
 | `salsa2` | 4.5 s | 100 % | 0.616 | 182 s | 1.8 deg | 10 deg | 2.7 deg | 42 deg |
 | `swat` | 6.5 s | 100 % | 1.053 | 190 s | 1.4 deg | 9 deg | 2.5 deg | 21 deg |
+| `whirl` | 4.5 s | 100 % | 0.414 | 157 s | 1.2 deg | 8 deg | 1.7 deg | 10 deg |
 
-All 32 clips have a solution, 27 of them at full speed (`chop` and `salsa2` use the softer `gradual` planning floor,
-the same 2 cm floor used for the forward flip). The errors are joint errors to the fit. Without added planning
-delay (and also at a 20 ms delay, within the 20 ms replanning cycle), MPC completes all 32 clips without pushes. With
+All 33 clips have a solution, 28 of them at full speed (`chop`, `salsa2` and `whirl` use the softer `gradual` planning
+floor, the same 2 cm floor used for the forward flip). The errors are joint errors to the fit. Without added planning
+delay (and also at a 20 ms delay, within the 20 ms replanning cycle), MPC completes all 33 clips without pushes. With
 a 30 ms delay (which misses the next 20 ms cycle), it falls in `twist`, `charleston` and `dig`, and `boxing` ends 35 cm
 from the plan. Each clip was tried at 100, 80 and 60 % speed, and the table shows the highest speed with a solution.
 This was on a Linux PC that other programs also used, so the times are approximate.
 
-Two more clips have no solution at any of these speeds: a golf swing (`64_01`) and whirling (`55_01`). The fit of
-the whirl jumps, because it assumes that the person keeps facing one way. In `golf`, the person pivots on the right
-heel while the fit keeps both feet flat.
+One more clip has no solution at any of these speeds: a golf swing (`64_01`), where the person pivots on the right heel
+while the fit keeps both feet flat.
 
 <details>
 <summary><b>Notes and limits</b></summary>
