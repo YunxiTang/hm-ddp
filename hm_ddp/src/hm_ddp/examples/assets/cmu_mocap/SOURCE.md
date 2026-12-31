@@ -30,6 +30,7 @@
 | `79_34.bvh` | fishing | `fishing` |
 | `79_93.bvh` | weight lifting | `weights` |
 | `79_94.bvh` | flexing | `flex` |
+| `76_05.bvh` | swatting at pesky bug | `swat` |
 | `90_08.bvh` | side flip | the side flip of `flips.py` |
 
 These are unmodified files from

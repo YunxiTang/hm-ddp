@@ -37,10 +37,12 @@ CLIPS = {"squat": ("13_29", 31.4, 34.8, 0), "reach_down": ("13_29", 15.2, 18.1, 
          "drums": ("79_18", 0.5, 6.2), "frisbee": ("79_92", 0.5, 4.8),
          "archery": ("79_86", 0.5, 5.2), "broom": ("80_19", 0.5, 7.0), "traffic": ("13_26", 10.0, 16.0),
          "salsa": ("60_01", 0.5, 4.0), "salsa2": ("61_05", 0.5, 4.5), "dig": ("79_04", 0.5, 7.0), "mop": ("14_13", 4.0, 9.0),
-         "stretch": ("42_01", 0.5, 9.0), "taichi": ("12_04", 20.0, 30.0), "chop": ("79_01", 0.2, 4.7, 0)}
+         "stretch": ("42_01", 0.5, 9.0), "taichi": ("12_04", 20.0, 30.0), "chop": ("79_01", 0.2, 4.7, 0),
+         "swat": ("76_05", 0.5, 6.5)}
 # The clips in which the feet leave their places, and their speeds
 STEPS = {"lambada": 1.0, "charleston": 1.0, "balance": 0.8, "boxing": 1.0, "walk": 1.0, "sweep": 1.0,
-         "archery": 1.0, "broom": 1.0, "traffic": 1.0, "salsa": 0.8, "salsa2": 1.0, "mop": 1.0, "stretch": 0.8, "taichi": 1.0}
+         "archery": 1.0, "broom": 1.0, "traffic": 1.0, "salsa": 0.8, "salsa2": 1.0, "mop": 1.0, "stretch": 0.8, "taichi": 1.0,
+         "swat": 1.0}
 SLOWER = {"frisbee": 0.8, "rake": 0.6}  # the speeds of clips in which the feet stay in place, if not 1
 THERE_AND_BACK = {"balance"}  # then played backward, since the recording ends on one leg
 GRADUAL = {"chop", "salsa2"}  # clips solved on the softer (2 cm) planning floor
@@ -327,6 +329,14 @@ def fit(m, pos, rot, q0, steps=False):
         W = np.exp(-0.5 * ((times[:, None] - times) / 0.03) ** 2)
         out = W @ out / W.sum(1, keepdims=True)
         out[:, 3:7] /= np.linalg.norm(out[:, 3:7], axis=1, keepdims=True)
+    # Remove any initial floor penetration left by tilted feet or smoothing so MuJoCo steps start cleanly
+    balls = [g for g in range(m.ngeom) if m.geom_contype[g] and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_SPHERE]
+    for t in range(n):
+        d.qpos[:] = out[t]
+        mujoco.mj_kinematics(m, d)
+        low = float((d.geom_xpos[balls, 2] - m.geom_size[balls, 0]).min())
+        if low < 0:
+            out[t, 2] -= low
     return out
 
 
