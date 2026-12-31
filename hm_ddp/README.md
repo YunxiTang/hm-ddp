@@ -1,27 +1,25 @@
-# From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking
+# Revisiting Trajectory Optimization for Humanoid Motion Tracking
 
-**HM-iLQR: constrained multiple-shooting iLQR and MPC on MuJoCo dynamics.** A Python rewrite of the MATLAB
-solvers that used to be in `ddp/` (see the git history), with one penalty and one outer loop in
-place of their augmented Lagrangian (AL) and relaxed-barrier stages.
+**Implementation and detailed results for fitting recorded motions, constrained whole-motion planning and online MPC.**
 
-![All 36 solved Unitree G1 motions performed together in one scene](docs/teaser_36.png)
+We reuse the [HM-iLQR framework introduced in 2021](https://arxiv.org/abs/2109.07131) to study complex humanoid motion tracking without policy training. The main evidence is 33 CMU clips and 12 supplementary LAFAN1 demonstrations on a simulated Unitree G1. Separate walking, acrobatic and cross-body tasks examine recovery and reuse of the optimization machinery.
 
-| Tasks | Reference |
+[Project overview](../README.md) · [Website](https://yunxitang.github.io/hm-ddp/) · [Current paper](../docs/paper.pdf) · [Algorithm](docs/algorithm.md)
+
+![A montage of 32 recorded motions, walking and three flips](docs/teaser_36.png)
+
+The montage contains 36 separate tasks, including 32 recorded motions; the quantitative study has 33 CMU clips, including whirl, which is absent from the montage. All experiments are in simulation.
+
+| Tracking and experiments | Implementation reference |
 | --- | --- |
-| [Classic control](#classic-control) | [Setup](#setup) |
-| [Flight](#flight) | [Method](#method) |
-| [Manipulation](#manipulation) | [Model predictive control](#model-predictive-control) |
-| [Quadruped: ANYmal C](#quadruped-anymal-c) | [Smoothed Jacobians](#smoothed-jacobians-optional) |
-| [Humanoid walking: Unitree G1](#humanoid-walking-unitree-g1) | [Layout](#layout) |
-| [Motion tracking: Unitree G1](#motion-tracking-unitree-g1) | [Limitations](#limitations) |
-| [Backflip: Unitree G1](#backflip-unitree-g1) | [Solution and MPC run of each task](#solution-and-mpc-run-of-each-task) |
-| [Forward and side flip: Unitree G1](#forward-and-side-flip-unitree-g1) | [Algorithm in detail](docs/algorithm.md), [sources of the motions](#where-the-reference-motions-come-from) |
+| [CMU motion tracking](#motion-tracking-unitree-g1) | [Setup](#setup) |
+| [LAFAN1 demonstrations](#additional-lafan1-demonstrations) | [Method](#method) |
+| [G1 walking and recovery](#humanoid-walking-unitree-g1) | [Model predictive control](#model-predictive-control) |
+| [ANYmal](#quadruped-anymal-c) | [Task runner](#solution-and-mpc-run-of-each-task) |
+| [Flips](#backflip-unitree-g1) | [Motion sources](#where-the-reference-motions-come-from) |
+| [Other planning tasks](#supporting-planning-tasks) | [Limitations](#limitations) |
 
-In the videos, green is the goal, red arrows are pushes, and the skeleton is the recorded person
-(blue: left side, orange: right side).
-[`both`](#solution-and-mpc-run-of-each-task) makes two videos for each task: `TASK_opt.mp4`, the solved trajectory, and
-`TASK_mpc.mp4`, the MPC run. All full videos are in `videos/hm_ilqr/` and the motions in `results/hm_ilqr/`.
-Tasks that need a random search or RL to find contacts live on the `manipulation` branch.
+In the videos, green is the goal, red arrows are pushes, and the skeleton is the recorded person (blue: left, orange: right). The task runner saves `TASK_opt.mp4` for the optimized plan and `TASK_mpc.mp4` for execution in a finer simulation. Full videos are in `videos/hm_ilqr/`, with trajectories in `results/hm_ilqr/`.
 
 ## Setup
 
@@ -61,16 +59,236 @@ CPU and GPU, and the backward pass, and saves the results to `benchmark_gpu.json
 
 </details>
 
-# Tasks
+## Motion tracking: Unitree G1
 
-On the CPU backend, all systems with a cost in the tables below converge to a violation, terminal
-error and complementarity below 1e-6, and `mj_step` with the feedback gains reproduces each
-trajectory to 1e-5. Run them with `uv run python -m hm_ddp.examples.optimize.systems NAME --video NAME.mp4`.
+The tracking route is `retarget.fit` → `retarget.plan` → `retarget.perform`: fit a recorded motion, make it dynamically feasible, and execute it with feedback and MPC. It uses no policy training or helper forces.
 
-# Part 1: HM-iLQR is enough
+![Tracking pipeline with robot poses and measured trajectory curves](../docs/media/tracking_pipeline.png)
 
-Here the solver finds the whole motion itself, from a simple guess, a sketch or a recording. The contacts are absent,
-given with the sketch, or follow from the recording. The code is in `examples/optimize/`.
+G1 repeats recorded human motions. The animations show the solution of HM-iLQR for the whole motion, next to
+the recorded person. The MPC runs that follow it are in `videos/hm_ilqr`.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_squat.gif" width="260" alt="Squat"><br><sub>Squat</sub></td>
+    <td align="center"><img src="docs/gifs/g1_reach_down.gif" width="260" alt="Reach to the foot"><br><sub>Reach to the foot</sub></td>
+    <td align="center"><img src="docs/gifs/g1_twist.gif" width="260" alt="Trunk twists"><br><sub>Trunk twists</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_scoop.gif" width="260" alt="Scoop and lift"><br><sub>Scoop and lift</sub></td>
+    <td align="center"><img src="docs/gifs/g1_wash.gif" width="260" alt="Window washing"><br><sub>Window washing</sub></td>
+    <td align="center"><img src="docs/gifs/g1_lambada.gif" width="260" alt="Lambada"><br><sub>Lambada</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_charleston.gif" width="260" alt="Charleston"><br><sub>Charleston</sub></td>
+    <td align="center"><img src="docs/gifs/g1_walk.gif" width="260" alt="Walk, forward and sideways"><br><sub>Walk, forward and sideways</sub></td>
+    <td align="center"><img src="docs/gifs/g1_boxing.gif" width="260" alt="Boxing"><br><sub>Boxing</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_balance.gif" width="260" alt="Balance on one leg"><br><sub>Balance on one leg, at 80 % speed</sub></td>
+    <td align="center"><img src="docs/gifs/g1_sweep.gif" width="260" alt="Sweep the floor"><br><sub>Sweep the floor</sub></td>
+    <td align="center"><img src="docs/gifs/g1_signals.gif" width="260" alt="Basketball signals"><br><sub>Basketball signals</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_chicken.gif" width="260" alt="Chicken dance"><br><sub>Chicken dance</sub></td>
+    <td align="center"><img src="docs/gifs/g1_mop.gif" width="260" alt="Mop the floor"><br><sub>Mop the floor</sub></td>
+    <td align="center"><img src="docs/gifs/g1_broom.gif" width="260" alt="Push a broom"><br><sub>Push a broom</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_traffic.gif" width="260" alt="Direct traffic"><br><sub>Direct traffic</sub></td>
+    <td align="center"><img src="docs/gifs/g1_salsa.gif" width="260" alt="Salsa"><br><sub>Salsa, at 80 % speed</sub></td>
+    <td align="center"><img src="docs/gifs/g1_taichi.gif" width="260" alt="Tai chi"><br><sub>Tai chi</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_stretch.gif" width="260" alt="Stretching"><br><sub>Stretching, at 80 % speed</sub></td>
+    <td align="center"><img src="docs/gifs/g1_archery.gif" width="260" alt="Bow and arrow"><br><sub>Bow and arrow</sub></td>
+    <td align="center"><img src="docs/gifs/g1_frisbee.gif" width="260" alt="Throw a frisbee"><br><sub>Throw a frisbee, at 80 % speed</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_violin.gif" width="260" alt="Play the violin"><br><sub>Play the violin</sub></td>
+    <td align="center"><img src="docs/gifs/g1_drums.gif" width="260" alt="Play the drums"><br><sub>Play the drums</sub></td>
+    <td align="center"><img src="docs/gifs/g1_bird.gif" width="260" alt="Bird"><br><sub>Bird</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_rake.gif" width="260" alt="Rake"><br><sub>Rake, at 60 % speed</sub></td>
+    <td align="center"><img src="docs/gifs/g1_fishing.gif" width="260" alt="Fishing"><br><sub>Fishing</sub></td>
+    <td align="center"><img src="docs/gifs/g1_weights.gif" width="260" alt="Lift weights"><br><sub>Lift weights</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_flex.gif" width="260" alt="Flex the muscles"><br><sub>Flex the muscles</sub></td>
+    <td align="center"><img src="docs/gifs/g1_dig.gif" width="260" alt="Dig"><br><sub>Dig</sub></td>
+    <td align="center"><img src="docs/gifs/g1_chop.gif" width="260" alt="Chopping wood"><br><sub>Chopping wood</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/gifs/g1_salsa2.gif" width="260" alt="Salsa, second motion"><br><sub>Salsa, second motion</sub></td>
+    <td align="center"><img src="docs/gifs/g1_swat.gif" width="260" alt="Swatting at a bug"><br><sub>Swatting at a bug</sub></td>
+    <td align="center"><img src="docs/gifs/g1_whirl.gif" width="260" alt="Whirl"><br><sub>Whirl</sub></td>
+  </tr>
+</table>
+
+```sh
+uv run python -m hm_ddp.examples.optimize.retarget twist --video twist.mp4
+uv run python -m hm_ddp.examples.optimize.retarget lambada --video lambada.mp4
+uv run python -m hm_ddp.examples.optimize.retarget reach_down --push 0 20
+uv run python -m hm_ddp.examples.optimize.retarget --bvh other.bvh --from 2 --to 5  # and --steps if the feet move
+```
+
+The 33 evaluated clips come from the CMU motion capture database
+(`examples/assets/cmu_mocap`, free to use). The code is in `examples/optimize/retarget.py`:
+
+1. **Fit.** Inverse kinematics matches G1 to the person frame by frame: the directions of the
+   trunk, pelvis and arms, the height of the hips scaled to G1, both feet in place, the
+   centre of mass over the feet, and arms and legs that do
+   not touch. It ignores forces. Clips are eased in and out of rest.
+   For the clips with steps, it first reads from the recording when and where each foot stands. The feet
+   stay flat in these places, and the centre of mass moves over the standing foot in time.
+2. **Plan.** One solve of the whole motion, started from the fit itself, turns it into one that the dynamics
+   allow, within the torque, joint and self-collision limits. It relies on 80 % of the friction. The fit
+   breaks the dynamics, so the solver starts with one phase per 5 time steps (50 ms) and joins the phases as
+   it closes the gaps between them. All clips use the same settings.
+3. **Perform.** The simulated robot, with stiffer contacts and dry joint friction, follows the
+   plan with MPC using a 0.4 s horizon renewed every 20 ms. An update takes about 14 ms on an 18-core Mac; this is separate from the shared-Linux planning sweep below.
+
+| Clip | Length | Speed | Cost | Planning | Solution (RMS) | Solution (largest) | MPC (RMS) | MPC (largest) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `squat` | 3.9 s | 100 % | 0.222 | 18 s | 0.5 deg | 5 deg | 1.0 deg | 6 deg |
+| `reach_down` | 3.4 s | 100 % | 0.402 | 119 s | 0.9 deg | 15 deg | 1.7 deg | 19 deg |
+| `twist` | 4.3 s | 100 % | 0.147 | 117 s | 0.6 deg | 3 deg | 0.9 deg | 7 deg |
+| `scoop` | 3.3 s | 100 % | 0.271 | 100 s | 1.0 deg | 7 deg | 1.7 deg | 10 deg |
+| `wash` | 4.5 s | 100 % | 0.175 | 43 s | 0.6 deg | 5 deg | 3.9 deg | 51 deg |
+| `lambada` | 7.6 s | 100 % | 0.345 | 223 s | 0.7 deg | 11 deg | 1.4 deg | 29 deg |
+| `charleston` | 4.0 s | 100 % | 0.932 | 253 s | 2.1 deg | 13 deg | 2.5 deg | 17 deg |
+| `walk` | 5.7 s | 100 % | 0.263 | 62 s | 0.8 deg | 7 deg | 1.3 deg | 9 deg |
+| `boxing` | 4.0 s | 100 % | 0.662 | 71 s | 1.5 deg | 13 deg | 2.3 deg | 19 deg |
+| `balance` | 11.2 s | 80 % | 1.818 | 313 s | 1.0 deg | 6 deg | 1.4 deg | 9 deg |
+| `sweep` | 5.5 s | 100 % | 0.254 | 71 s | 0.7 deg | 6 deg | 1.3 deg | 9 deg |
+| `signals` | 5.5 s | 100 % | 0.270 | 5 s | 0.5 deg | 2 deg | 1.2 deg | 9 deg |
+| `chicken` | 5.9 s | 100 % | 0.199 | 95 s | 0.5 deg | 4 deg | 1.5 deg | 13 deg |
+| `mop` | 5.5 s | 100 % | 0.269 | 56 s | 0.8 deg | 4 deg | 2.8 deg | 40 deg |
+| `broom` | 7.0 s | 100 % | 0.251 | 88 s | 0.6 deg | 5 deg | 1.4 deg | 15 deg |
+| `traffic` | 6.5 s | 100 % | 0.821 | 246 s | 1.1 deg | 12 deg | 3.3 deg | 36 deg |
+| `salsa` | 4.9 s | 80 % | 0.379 | 37 s | 1.0 deg | 8 deg | 1.6 deg | 14 deg |
+| `taichi` | 10.5 s | 100 % | 0.419 | 146 s | 0.5 deg | 3 deg | 1.0 deg | 7 deg |
+| `stretch` | 11.1 s | 80 % | 0.927 | 111 s | 0.8 deg | 8 deg | 2.5 deg | 32 deg |
+| `archery` | 5.2 s | 100 % | 0.267 | 80 s | 0.7 deg | 8 deg | 1.5 deg | 16 deg |
+| `frisbee` | 5.9 s | 80 % | 0.371 | 174 s | 0.8 deg | 8 deg | 2.2 deg | 24 deg |
+| `violin` | 6.0 s | 100 % | 0.239 | 28 s | 0.5 deg | 3 deg | 1.3 deg | 9 deg |
+| `drums` | 6.2 s | 100 % | 0.360 | 191 s | 0.6 deg | 6 deg | 2.0 deg | 20 deg |
+| `bird` | 6.5 s | 100 % | 0.811 | 82 s | 1.2 deg | 11 deg | 1.5 deg | 16 deg |
+| `rake` | 9.7 s | 60 % | 0.910 | 357 s | 0.9 deg | 7 deg | 1.5 deg | 8 deg |
+| `fishing` | 5.7 s | 100 % | 0.342 | 66 s | 0.6 deg | 6 deg | 1.5 deg | 21 deg |
+| `weights` | 9.0 s | 100 % | 0.299 | 59 s | 0.4 deg | 6 deg | 2.4 deg | 26 deg |
+| `flex` | 7.2 s | 100 % | 0.347 | 118 s | 0.8 deg | 9 deg | 1.7 deg | 15 deg |
+| `dig` | 7.0 s | 100 % | 1.399 | 48 s | 1.2 deg | 9 deg | 1.9 deg | 28 deg |
+| `chop` | 5.0 s | 100 % | 0.731 | 68 s | 1.4 deg | 20 deg | 2.1 deg | 26 deg |
+| `salsa2` | 4.5 s | 100 % | 0.616 | 182 s | 1.8 deg | 10 deg | 2.7 deg | 42 deg |
+| `swat` | 6.5 s | 100 % | 1.053 | 190 s | 1.4 deg | 9 deg | 2.5 deg | 21 deg |
+| `whirl` | 4.5 s | 100 % | 0.414 | 157 s | 1.2 deg | 8 deg | 1.7 deg | 10 deg |
+
+All 33 clips have a solution, 28 of them at full speed (`chop`, `salsa2` and `whirl` use the softer `gradual` planning
+floor, the same 2 cm floor used for the forward flip). The errors are joint errors to the fit. Without added planning
+delay (and also at a 20 ms delay, within the 20 ms replanning cycle), MPC completes all 33 clips without pushes. With
+a 30 ms delay (which misses the next 20 ms cycle), it falls in `twist`, `charleston` and `dig`, and `boxing` ends 35 cm
+from the plan. Each clip was tried at 100, 80 and 60 % speed, and the table shows the highest speed with a solution.
+This was on a Linux PC that other programs also used, so the times are approximate.
+
+One more clip has no solution at any of these speeds: a golf swing (`64_01`), where the person pivots on the right heel
+while the fit keeps both feet flat.
+
+<details>
+<summary><b>Notes and limits</b></summary>
+
+- The skeleton in the videos shows the recorded joints, scaled to the size of the robot: blue is
+  the person's left side and orange the right.
+- The reported CMU fits keep stance feet flat and retain support. Flight is demonstrated separately with LAFAN1 below. In the solutions they slide
+  by 1.6 cm at most. The robot has no tools: `wash` has no window and `mop` no mop.
+- `scoop` starts with the left wrist pressed up to 5 mm into the hip.
+- G1's ankles roll by only 15 degrees, so steps to the side shrink where they are too wide: in
+  `lambada`, to 40 % of the person's (scaled to G1). Steps forward keep their length. G1 also holds
+  its arms further from the body than the dancers do.
+- Contact trajectories and delayed MPC can be sensitive to numerical changes; the reported delay conditions are part of the result.
+- `balance` is played forward and then backward, because the recording ends on one leg.
+- The footholds of a clip are fixed: unlike in walking under MPC, G1 takes no extra steps after a push.
+- The fit matches directions, not places, so hands do not reach the same points as the person's:
+  in `reach_down`, G1's hand stops 16 cm above the floor.
+- With contacts the solver rarely meets its strict stopping test. The tracking planner accepts a refinement round when path violation and dynamic defects are below 1e-6 and uses the configured cost-improvement rule to stop refinement; feasibility is not a proof of optimality.
+
+</details>
+
+### Where the reference motions come from
+
+The CMU tracking clips and the side-flip reference are from the [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu),
+in [Bruce Hahne's BVH conversion](https://github.com/una-dinosauria/cmu-mocap). The files are in
+`examples/assets/cmu_mocap`, unmodified. "CMU's description" is that of the whole recording.
+
+| Clip | Recording (subject_trial) | CMU's description | Part used |
+| --- | --- | --- | --- |
+| `squat` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 31.4–34.8 s |
+| `reach_down` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 15.2–18.1 s |
+| `twist` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 4.0–7.8 s |
+| `scoop` | [02_06](https://mocap.cs.cmu.edu/search.php?subjectnumber=2) | bend over, scoop up, rise, lift arm | 8.4–11.2 s |
+| `wash` | [14_10](https://mocap.cs.cmu.edu/search.php?subjectnumber=14) | wash windows | 17.0–21.0 s |
+| `lambada` | [55_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=55) | lambada dance | 9.85–17.0 s |
+| `charleston` | [93_03](https://mocap.cs.cmu.edu/search.php?subjectnumber=93) | charleston_01 | 0.1–3.65 s |
+| `signals` | [29_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=29) | basketball signals | 0.8–5.8 s |
+| `balance` | [49_19](https://mocap.cs.cmu.edu/search.php?subjectnumber=49) | balance on one leg, outstretched arms | 0.9–5.0 s |
+| `boxing` | [13_18](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | boxing | 1.3–4.8 s |
+| `walk` | [41_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=41) | navigate - walk forward, backward, sideways, on a diagonal | 0.3–5.5 s |
+| `sweep` | [13_23](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | sweep floor | 9.0–14.0 s |
+| `chicken` | [18_15](https://mocap.cs.cmu.edu/search.php?subjectnumber=18) | chicken dance (2 subjects - subject A) | 0.8–6.2 s |
+| `dig` | [79_04](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | digging | 0.5–7.0 s |
+| `mop` | [14_13](https://mocap.cs.cmu.edu/search.php?subjectnumber=14) | mop floor | 4.0–9.0 s |
+| `broom` | [80_19](https://mocap.cs.cmu.edu/search.php?subjectnumber=80) | pushing broom | 0.5–7.0 s |
+| `traffic` | [13_26](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | direct traffic, wave | 10.0–16.0 s |
+| `salsa` | [60_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=60) | salsa dance | 0.5–4.0 s |
+| `salsa2` | [61_05](https://mocap.cs.cmu.edu/search.php?subjectnumber=61) | salsa dance | 0.5–4.5 s |
+| `chop` | [79_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | chopping wood | 0.2–4.7 s |
+| `swat` | [76_05](https://mocap.cs.cmu.edu/search.php?subjectnumber=76) | swatting at pesky bug | 0.5–6.5 s |
+| `taichi` | [12_04](https://mocap.cs.cmu.edu/search.php?subjectnumber=12) | tai chi | 20.0–30.0 s |
+| `stretch` | [42_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=42) | stretch - rotate head, shoulders, arms, legs | 0.5–9.0 s |
+| `archery` | [79_86](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | shooting bow and arrow | 0.5–5.2 s |
+| `frisbee` | [79_92](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | frisbee | 0.5–4.8 s |
+| `violin` | [79_17](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | playing violin | 0.5–6.0 s |
+| `drums` | [79_18](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | playing drums | 0.5–6.2 s |
+| `bird` | [79_58](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | bird | 0.5–6.5 s |
+| `rake` | [79_87](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | raking | 0.5–6.0 s |
+| `fishing` | [79_34](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | fishing | 0.5–5.7 s |
+| `weights` | [79_93](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | weight lifting | 0.5–9.0 s |
+| `flex` | [79_94](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | flexing | 0.5–7.2 s |
+| `whirl` | [55_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=55) | whirl | 0.5–4.5 s |
+| `sideflip` | [90_08](https://mocap.cs.cmu.edu/search.php?subjectnumber=90) | side flip | 1.25–2.45 s |
+
+CMU allows any use of the data and asks for this note: the data used in this project was obtained from
+mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+The backflip and forward flip start from sketches in `backflip.py`. The additional LAFAN1 references are listed below.
+
+## Additional LAFAN1 demonstrations
+
+Twelve clips from [Ubisoft LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) extend the examples to a second skeleton convention and genuine flight. The BVH reader maps centimetres, local joint axes and joint names to the fitting convention. These demonstrations use the softer planning floor and no helper forces; the forward jump reaches about 29 cm foot clearance.
+
+The [website](https://yunxitang.github.io/hm-ddp/#lafan1) shows both optimized plans and MPC execution. These are supplementary demonstrations, without the per-clip timing, joint-error statistics, repeated trials or latency sweep reported for CMU. Push and stumble reproduce recorded reactions; obstacle reproduces a recorded step-over. They do not test newly applied disturbances or newly placed obstacles.
+
+| Motion | Recording | Speed |
+| --- | --- | --- |
+| Forward jump | `jumps1_subject1` | 100% |
+| Sports kick and turn | `fightAndSports1_subject1` | 100% |
+| Fighting stance and strike | `fight1_subject5` | 100% |
+| High leg lift | `multipleActions1_subject1` | 100% |
+| Dance 1 | `dance1_subject1` | 100% |
+| Dance 2 | `dance2_subject1` | 100% |
+| Aiming | `aiming1_subject1` | 100% |
+| Walk and turn | `walk3_subject1` | 100% |
+| Push and step recovery | `push1_subject2` | 100% |
+| Stumble recovery | `pushAndStumble1_subject2` | 90% |
+| Step over an obstacle | `obstacles1_subject1` | 80% |
+| Jog and stop | `sprint1_subject2` | 80% |
+
+LAFAN1 is distributed under CC BY-NC-ND 4.0; consult its terms before using the recordings.
+
+# Supporting planning tasks
+
+These examples exercise the same optimization machinery beyond recorded humanoid tracking. Contact sketches and task constraints are supplied as described below.
 
 ## Classic control
 
@@ -287,208 +505,6 @@ The robot is from MuJoCo Menagerie (`examples/assets/unitree_g1`, BSD-3-Clause).
 
 </details>
 
-## Motion tracking: Unitree G1
-
-G1 repeats recorded human motions. The animations show the solution of HM-iLQR for the whole motion, next to
-the recorded person. The MPC runs that follow it are in `videos/hm_ilqr`.
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_squat.gif" width="260" alt="Squat"><br><sub>Squat</sub></td>
-    <td align="center"><img src="docs/gifs/g1_reach_down.gif" width="260" alt="Reach to the foot"><br><sub>Reach to the foot</sub></td>
-    <td align="center"><img src="docs/gifs/g1_twist.gif" width="260" alt="Trunk twists"><br><sub>Trunk twists</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_scoop.gif" width="260" alt="Scoop and lift"><br><sub>Scoop and lift</sub></td>
-    <td align="center"><img src="docs/gifs/g1_wash.gif" width="260" alt="Window washing"><br><sub>Window washing</sub></td>
-    <td align="center"><img src="docs/gifs/g1_lambada.gif" width="260" alt="Lambada"><br><sub>Lambada</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_charleston.gif" width="260" alt="Charleston"><br><sub>Charleston</sub></td>
-    <td align="center"><img src="docs/gifs/g1_walk.gif" width="260" alt="Walk, forward and sideways"><br><sub>Walk, forward and sideways</sub></td>
-    <td align="center"><img src="docs/gifs/g1_boxing.gif" width="260" alt="Boxing"><br><sub>Boxing</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_balance.gif" width="260" alt="Balance on one leg"><br><sub>Balance on one leg, at 80 % speed</sub></td>
-    <td align="center"><img src="docs/gifs/g1_sweep.gif" width="260" alt="Sweep the floor"><br><sub>Sweep the floor</sub></td>
-    <td align="center"><img src="docs/gifs/g1_signals.gif" width="260" alt="Basketball signals"><br><sub>Basketball signals</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_chicken.gif" width="260" alt="Chicken dance"><br><sub>Chicken dance</sub></td>
-    <td align="center"><img src="docs/gifs/g1_mop.gif" width="260" alt="Mop the floor"><br><sub>Mop the floor</sub></td>
-    <td align="center"><img src="docs/gifs/g1_broom.gif" width="260" alt="Push a broom"><br><sub>Push a broom</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_traffic.gif" width="260" alt="Direct traffic"><br><sub>Direct traffic</sub></td>
-    <td align="center"><img src="docs/gifs/g1_salsa.gif" width="260" alt="Salsa"><br><sub>Salsa, at 80 % speed</sub></td>
-    <td align="center"><img src="docs/gifs/g1_taichi.gif" width="260" alt="Tai chi"><br><sub>Tai chi</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_stretch.gif" width="260" alt="Stretching"><br><sub>Stretching, at 80 % speed</sub></td>
-    <td align="center"><img src="docs/gifs/g1_archery.gif" width="260" alt="Bow and arrow"><br><sub>Bow and arrow</sub></td>
-    <td align="center"><img src="docs/gifs/g1_frisbee.gif" width="260" alt="Throw a frisbee"><br><sub>Throw a frisbee, at 80 % speed</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_violin.gif" width="260" alt="Play the violin"><br><sub>Play the violin</sub></td>
-    <td align="center"><img src="docs/gifs/g1_drums.gif" width="260" alt="Play the drums"><br><sub>Play the drums</sub></td>
-    <td align="center"><img src="docs/gifs/g1_bird.gif" width="260" alt="Bird"><br><sub>Bird</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_rake.gif" width="260" alt="Rake"><br><sub>Rake, at 60 % speed</sub></td>
-    <td align="center"><img src="docs/gifs/g1_fishing.gif" width="260" alt="Fishing"><br><sub>Fishing</sub></td>
-    <td align="center"><img src="docs/gifs/g1_weights.gif" width="260" alt="Lift weights"><br><sub>Lift weights</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_flex.gif" width="260" alt="Flex the muscles"><br><sub>Flex the muscles</sub></td>
-    <td align="center"><img src="docs/gifs/g1_dig.gif" width="260" alt="Dig"><br><sub>Dig</sub></td>
-    <td align="center"><img src="docs/gifs/g1_chop.gif" width="260" alt="Chopping wood"><br><sub>Chopping wood</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/gifs/g1_salsa2.gif" width="260" alt="Salsa, second motion"><br><sub>Salsa, second motion</sub></td>
-    <td align="center"><img src="docs/gifs/g1_swat.gif" width="260" alt="Swatting at a bug"><br><sub>Swatting at a bug</sub></td>
-  </tr>
-</table>
-
-```sh
-uv run python -m hm_ddp.examples.optimize.retarget twist --video twist.mp4
-uv run python -m hm_ddp.examples.optimize.retarget lambada --video lambada.mp4
-uv run python -m hm_ddp.examples.optimize.retarget reach_down --push 0 20
-uv run python -m hm_ddp.examples.optimize.retarget --bvh other.bvh --from 2 --to 5  # and --steps if the feet move
-```
-
-The 29 clips come from 27 recordings of the CMU motion capture database
-(`examples/assets/cmu_mocap`, free to use). The code is in `examples/optimize/retarget.py`:
-
-1. **Fit.** Inverse kinematics matches G1 to the person frame by frame: the directions of the
-   trunk, pelvis and arms, the height of the hips scaled to G1, both feet in place, the
-   centre of mass over the feet, and arms and legs that do
-   not touch. It ignores forces. Clips are eased in and out of rest.
-   For the clips with steps, it first reads from the recording when and where each foot stands. The feet
-   stay flat in these places, and the centre of mass moves over the standing foot in time.
-2. **Plan.** One solve of the whole motion, started from the fit itself, turns it into one that the dynamics
-   allow, within the torque, joint and self-collision limits. It relies on 80 % of the friction. The fit
-   breaks the dynamics, so the solver starts with one phase per 5 time steps (50 ms) and joins the phases as
-   it closes the gaps between them. All clips use the same settings.
-3. **Perform.** The simulated robot, with stiffer contacts and dry joint friction, follows the
-   plan with MPC in real time. A plan takes about 14 ms and is renewed every 20 ms.
-
-| Clip | Length | Speed | Cost | Planning | Solution (RMS) | Solution (largest) | MPC (RMS) | MPC (largest) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `squat` | 3.9 s | 100 % | 0.222 | 18 s | 0.5 deg | 5 deg | 1.0 deg | 6 deg |
-| `reach_down` | 3.4 s | 100 % | 0.402 | 119 s | 0.9 deg | 15 deg | 1.7 deg | 19 deg |
-| `twist` | 4.3 s | 100 % | 0.147 | 117 s | 0.6 deg | 3 deg | 0.9 deg | 7 deg |
-| `scoop` | 3.3 s | 100 % | 0.271 | 100 s | 1.0 deg | 7 deg | 1.7 deg | 10 deg |
-| `wash` | 4.5 s | 100 % | 0.175 | 43 s | 0.6 deg | 5 deg | 3.9 deg | 51 deg |
-| `lambada` | 7.6 s | 100 % | 0.345 | 223 s | 0.7 deg | 11 deg | 1.4 deg | 29 deg |
-| `charleston` | 4.0 s | 100 % | 0.932 | 253 s | 2.1 deg | 13 deg | 2.5 deg | 17 deg |
-| `walk` | 5.7 s | 100 % | 0.263 | 62 s | 0.8 deg | 7 deg | 1.3 deg | 9 deg |
-| `boxing` | 4.0 s | 100 % | 0.662 | 71 s | 1.5 deg | 13 deg | 2.3 deg | 19 deg |
-| `balance` | 11.2 s | 80 % | 1.818 | 313 s | 1.0 deg | 6 deg | 1.4 deg | 9 deg |
-| `sweep` | 5.5 s | 100 % | 0.254 | 71 s | 0.7 deg | 6 deg | 1.3 deg | 9 deg |
-| `signals` | 5.5 s | 100 % | 0.270 | 5 s | 0.5 deg | 2 deg | 1.2 deg | 9 deg |
-| `chicken` | 5.9 s | 100 % | 0.199 | 95 s | 0.5 deg | 4 deg | 1.5 deg | 13 deg |
-| `mop` | 5.5 s | 100 % | 0.269 | 56 s | 0.8 deg | 4 deg | 2.8 deg | 40 deg |
-| `broom` | 7.0 s | 100 % | 0.251 | 88 s | 0.6 deg | 5 deg | 1.4 deg | 15 deg |
-| `traffic` | 6.5 s | 100 % | 0.821 | 246 s | 1.1 deg | 12 deg | 3.3 deg | 36 deg |
-| `salsa` | 4.9 s | 80 % | 0.379 | 37 s | 1.0 deg | 8 deg | 1.6 deg | 14 deg |
-| `taichi` | 10.5 s | 100 % | 0.419 | 146 s | 0.5 deg | 3 deg | 1.0 deg | 7 deg |
-| `stretch` | 11.1 s | 80 % | 0.927 | 111 s | 0.8 deg | 8 deg | 2.5 deg | 32 deg |
-| `archery` | 5.2 s | 100 % | 0.267 | 80 s | 0.7 deg | 8 deg | 1.5 deg | 16 deg |
-| `frisbee` | 5.9 s | 80 % | 0.371 | 174 s | 0.8 deg | 8 deg | 2.2 deg | 24 deg |
-| `violin` | 6.0 s | 100 % | 0.239 | 28 s | 0.5 deg | 3 deg | 1.3 deg | 9 deg |
-| `drums` | 6.2 s | 100 % | 0.360 | 191 s | 0.6 deg | 6 deg | 2.0 deg | 20 deg |
-| `bird` | 6.5 s | 100 % | 0.811 | 82 s | 1.2 deg | 11 deg | 1.5 deg | 16 deg |
-| `rake` | 9.7 s | 60 % | 0.910 | 357 s | 0.9 deg | 7 deg | 1.5 deg | 8 deg |
-| `fishing` | 5.7 s | 100 % | 0.342 | 66 s | 0.6 deg | 6 deg | 1.5 deg | 21 deg |
-| `weights` | 9.0 s | 100 % | 0.299 | 59 s | 0.4 deg | 6 deg | 2.4 deg | 26 deg |
-| `flex` | 7.2 s | 100 % | 0.347 | 118 s | 0.8 deg | 9 deg | 1.7 deg | 15 deg |
-| `dig` | 7.0 s | 100 % | 1.399 | 48 s | 1.2 deg | 9 deg | 1.9 deg | 28 deg |
-| `chop` | 5.0 s | 100 % | 0.731 | 68 s | 1.4 deg | 20 deg | 2.1 deg | 26 deg |
-| `salsa2` | 4.5 s | 100 % | 0.616 | 182 s | 1.8 deg | 10 deg | 2.7 deg | 42 deg |
-| `swat` | 6.5 s | 100 % | 1.053 | 190 s | 1.4 deg | 9 deg | 2.5 deg | 21 deg |
-| `whirl` | 4.5 s | 100 % | 0.414 | 157 s | 1.2 deg | 8 deg | 1.7 deg | 10 deg |
-
-All 33 clips have a solution, 28 of them at full speed (`chop`, `salsa2` and `whirl` use the softer `gradual` planning
-floor, the same 2 cm floor used for the forward flip). The errors are joint errors to the fit. Without added planning
-delay (and also at a 20 ms delay, within the 20 ms replanning cycle), MPC completes all 33 clips without pushes. With
-a 30 ms delay (which misses the next 20 ms cycle), it falls in `twist`, `charleston` and `dig`, and `boxing` ends 35 cm
-from the plan. Each clip was tried at 100, 80 and 60 % speed, and the table shows the highest speed with a solution.
-This was on a Linux PC that other programs also used, so the times are approximate.
-
-One more clip has no solution at any of these speeds: a golf swing (`64_01`), where the person pivots on the right heel
-while the fit keeps both feet flat.
-
-<details>
-<summary><b>Notes and limits</b></summary>
-
-- The skeleton in the videos shows the recorded joints, scaled to the size of the robot: blue is
-  the person's left side and orange the right.
-- Standing feet stay flat on the floor, and one foot must always stand: no jumps. In the solutions they slide
-  by 1.6 cm at most. The robot has no tools: `wash` has no window and `mop` no mop.
-- `scoop` starts with the left wrist pressed up to 5 mm into the hip.
-- G1's ankles roll by only 15 degrees, so steps to the side shrink where they are too wide: in
-  `lambada`, to 40 % of the person's (scaled to G1). Steps forward keep their length. G1 also holds
-  its arms further from the body than the dancers do.
-- The outcome of a hard clip can depend on tiny changes. With a delay of 32 instead of 30 ms, MPC completes `twist`,
-  `charleston` and `dig` and falls in `archery`. `boxing` has a solution at full speed, but none was found at 80 and
-  60 %. The fits of `archery` and `charleston` change with the number of threads of NumPy.
-- `balance` is played forward and then backward, because the recording ends on one leg.
-- The footholds of a clip are fixed: unlike in walking under MPC, G1 takes no extra steps after a push.
-- The fit matches directions, not places, so hands do not reach the same points as the person's:
-  in `reach_down`, G1's hand stops 16 cm above the floor.
-- With contacts the solver rarely meets its strict stopping test. Planning stops once the motion
-  is valid and a round lowers the cost by less than 1 %, so the plan is not a proven optimum.
-
-</details>
-
-### Where the reference motions come from
-
-All recorded motions are from the [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu),
-in [Bruce Hahne's BVH conversion](https://github.com/una-dinosauria/cmu-mocap). The files are in
-`examples/assets/cmu_mocap`, unmodified. "CMU's description" is that of the whole recording.
-
-| Clip | Recording (subject_trial) | CMU's description | Part used |
-| --- | --- | --- | --- |
-| `squat` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 31.4–34.8 s |
-| `reach_down` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 15.2–18.1 s |
-| `twist` | [13_29](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | jumping jacks, side twists, bend over, squats | 4.0–7.8 s |
-| `scoop` | [02_06](https://mocap.cs.cmu.edu/search.php?subjectnumber=2) | bend over, scoop up, rise, lift arm | 8.4–11.2 s |
-| `wash` | [14_10](https://mocap.cs.cmu.edu/search.php?subjectnumber=14) | wash windows | 17.0–21.0 s |
-| `lambada` | [55_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=55) | lambada dance | 9.85–17.0 s |
-| `charleston` | [93_03](https://mocap.cs.cmu.edu/search.php?subjectnumber=93) | charleston_01 | 0.1–3.65 s |
-| `signals` | [29_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=29) | basketball signals | 0.8–5.8 s |
-| `balance` | [49_19](https://mocap.cs.cmu.edu/search.php?subjectnumber=49) | balance on one leg, outstretched arms | 0.9–5.0 s |
-| `boxing` | [13_18](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | boxing | 1.3–4.8 s |
-| `walk` | [41_02](https://mocap.cs.cmu.edu/search.php?subjectnumber=41) | navigate - walk forward, backward, sideways, on a diagonal | 0.3–5.5 s |
-| `sweep` | [13_23](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | sweep floor | 9.0–14.0 s |
-| `chicken` | [18_15](https://mocap.cs.cmu.edu/search.php?subjectnumber=18) | chicken dance (2 subjects - subject A) | 0.8–6.2 s |
-| `dig` | [79_04](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | digging | 0.5–7.0 s |
-| `mop` | [14_13](https://mocap.cs.cmu.edu/search.php?subjectnumber=14) | mop floor | 4.0–9.0 s |
-| `broom` | [80_19](https://mocap.cs.cmu.edu/search.php?subjectnumber=80) | pushing broom | 0.5–7.0 s |
-| `traffic` | [13_26](https://mocap.cs.cmu.edu/search.php?subjectnumber=13) | direct traffic, wave | 10.0–16.0 s |
-| `salsa` | [60_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=60) | salsa dance | 0.5–4.0 s |
-| `salsa2` | [61_05](https://mocap.cs.cmu.edu/search.php?subjectnumber=61) | salsa dance | 0.5–4.5 s |
-| `chop` | [79_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | chopping wood | 0.2–4.7 s |
-| `swat` | [76_05](https://mocap.cs.cmu.edu/search.php?subjectnumber=76) | swatting at pesky bug | 0.5–6.5 s |
-| `taichi` | [12_04](https://mocap.cs.cmu.edu/search.php?subjectnumber=12) | tai chi | 20.0–30.0 s |
-| `stretch` | [42_01](https://mocap.cs.cmu.edu/search.php?subjectnumber=42) | stretch - rotate head, shoulders, arms, legs | 0.5–9.0 s |
-| `archery` | [79_86](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | shooting bow and arrow | 0.5–5.2 s |
-| `frisbee` | [79_92](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | frisbee | 0.5–4.8 s |
-| `violin` | [79_17](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | playing violin | 0.5–6.0 s |
-| `drums` | [79_18](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | playing drums | 0.5–6.2 s |
-| `bird` | [79_58](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | bird | 0.5–6.5 s |
-| `rake` | [79_87](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | raking | 0.5–6.0 s |
-| `fishing` | [79_34](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | fishing | 0.5–5.7 s |
-| `weights` | [79_93](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | weight lifting | 0.5–9.0 s |
-| `flex` | [79_94](https://mocap.cs.cmu.edu/search.php?subjectnumber=79) | flexing | 0.5–7.2 s |
-| `sideflip` | [90_08](https://mocap.cs.cmu.edu/search.php?subjectnumber=90) | side flip | 1.25–2.45 s |
-
-CMU allows any use of the data and asks for this note: the data used in this project was obtained from
-mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
-
-The other motions have no recording: the backflip and the forward flip start from a sketch made in
-`backflip.py`, and the pouring hand follows a human hand from TACO (see [above](#repeating-a-human-hand)).
-
 ## Backflip: Unitree G1
 
 <p align="center"><img src="docs/gifs/g1_backflip.gif" width="360" alt="G1 does a backflip"></p>
@@ -501,7 +517,7 @@ uv run python -m hm_ddp.examples.both g1_backflip  # the solution and an MPC run
 
 A trajectory optimization over 2.7 s. It starts from a sketch: poses from inverse kinematics for a
 crouch, a push-off, a tuck in ballistic flight and a landing. The sketch breaks the laws of motion, and
-a direct solve from it gets stuck, so there are three stages:
+the final procedure uses three continuation stages:
 
 1. The solver gets temporary helper forces on the pelvis and looser torque limits, and both fade out over 13
    short solves. The force of the floor builds up over 2 cm from almost nothing (`gradual` floor).
@@ -514,8 +530,6 @@ a direct solve from it gets stuck, so there are three stages:
 - G1 turns 360 degrees, is in the air for 0.6 s, lands on its feet and stands still. There are no gaps,
   and torques (35 N m at the ankles and the lower waist, as Unitree gives them), joint angles, joint
   speeds and the distances between the limbs keep their limits. It takes about 4 minutes with 10 threads.
-- Sketches with a take-off at 2.7, 2.8 (the default), 2.9 and 3.0 m/s all lead to a valid flip. With 2.6 m/s
-  it fails: the helper forces do not fade out.
 - As with the motion tracking clips, the strict stopping test is not met: the flip is valid, but a
   cheaper one may exist. Its cost is 0.33, and 0.11 on the more gradual floor.
 - The feet sink in by 1 mm in the median and by 35 mm for a moment at the landing.
@@ -552,9 +566,7 @@ Both go through the three stages of the backflip. Only the sketches differ (`exa
 Both solutions have no gaps, keep the same limits as the backflip and end standing. They take 5 to 9 minutes
 with about 10 threads. MPC lands both in simulation with an assumed planning time of 30 ms.
 
-They depend on the take-off speed more than the backflip does. The forward flip works at 3.0 m/s (the default)
-and fails at 2.7 and 2.8 m/s; the side flip works at 2.0 and 2.4 m/s (the default) and fails at 2.8 m/s.
-Like the backflip, they do not meet the strict stopping test.
+The final sketches use 3.0 m/s for the forward flip and 2.4 m/s for the side flip. Like the backflip, the feasible results do not meet the strict stopping test.
 
 The forward flip stays on the softer (`gradual`) planning floor, where it converges cleanly without the final
 MPC-based stiffening stage. The backflip and the side flip are solved on the usual planning floor.
@@ -617,7 +629,7 @@ without a step schedule uses it, together with `Problem(inside=)`, which refuses
 leaves a given set, there the contact pattern. See sections 6.7 and 11 of
 [docs/algorithm.md](docs/algorithm.md).
 
-Differences from the MATLAB solvers: phases do not wait for each other, gaps are
+This implementation builds on the existing HM-iLQR framework; it is the computational starting point for the tracking study. Differences from the MATLAB solvers: phases do not wait for each other, gaps are
 closed gradually and are part of the line search, input limits are handled by the
 penalty instead of clamping, and terminal equalities are enforced.
 

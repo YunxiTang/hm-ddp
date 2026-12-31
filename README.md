@@ -1,196 +1,115 @@
-<h1 align="center">From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking</h1>
+# Revisiting Trajectory Optimization for Humanoid Motion Tracking
 
-<p align="center">
-  <b>HM-iLQR</b> — one constrained multiple-shooting iLQR solver for trajectory optimization and model predictive control, in Python on MuJoCo.
-</p>
+**Complex humanoid motion tracking through fitting, constrained planning and online MPC, without policy training.**
 
-<p align="center">
-  <a href="https://yunxitang.github.io/hm-ddp/"><b>Website</b></a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#tasks">Tasks</a> ·
-  <a href="hm_ddp/README.md">Documentation</a> ·
-  <a href="hm_ddp/docs/algorithm.md">Algorithm</a>
-</p>
+Yunxi Tang · Xiangyu Chu · K. W. Samuel Au — The Chinese University of Hong Kong
 
-<p align="center">
-  <img src="hm_ddp/docs/teaser_36.png" width="100%" alt="All 36 solved Unitree G1 motions performed together in one scene">
-  <br>
-  <sub>All 36 solved Unitree G1 motions — three flips, walking and 32 human motions — performed together in one scene.</sub>
-</p>
+[Website](https://yunxitang.github.io/hm-ddp/) · [Paper](docs/paper.pdf) · [Quick start](#quick-start) · [Detailed results and documentation](hm_ddp/README.md)
 
-## Highlights
+![A montage of simulated G1 motions](hm_ddp/docs/teaser_36.png)
 
-- **One solver for every task:** dynamics, torque, joint, obstacle and self-collision limits in one method.
-- **Solves whole motions:** trajectory optimization turns rough sketches into G1 flips: backward, forward and sideways.
-- **Runs in real time:** G1 replans its whole body every 20 ms, in about 14 ms on an 18-core Mac.
-- **Recovers from pushes:** while walking, G1 moves its footholds and takes extra steps.
-- **Follows people:** G1 repeats recorded human motions, even dances with steps and kicks, within its own limits.
+The montage combines 32 recorded motions, walking and three flips. The quantitative tracking study evaluates **33 CMU clips**, including whirl, which is absent from this montage.
+
+## Why revisit optimization?
+
+Motion tracking is often approached by training a policy. This project asks how much of a humanoid's dancing, stepping, boxing and gesturing repertoire can instead be obtained by directly optimizing a supplied motion and replanning during execution.
+
+We build on the [HM-iLQR framework introduced in 2021](https://arxiv.org/abs/2109.07131). The focus of this study is the practical tracking pipeline and the behavior it supports: how to initialize a motion, reconcile it with physical limits and execute it under contact-model differences and planning deadlines. The implementation is in Python on MuJoCo.
+
+## Fit → plan → perform
+
+![G1 tracking pipeline with robot poses, foot heights, torque use, contact timing and joint tracking curves](docs/media/tracking_pipeline.png)
+
+1. **Fit the recording.** Inverse kinematics maps the person to G1 and supplies reference footholds and support timing. The fit need not obey the robot's dynamics.
+2. **Plan the whole motion.** Constrained multiple-shooting optimization adapts the fit to the dynamics, torque, joint and selected self-collision limits, closing the dynamic defects between phases.
+3. **Perform with MPC.** Local feedback and online replanning execute the motion on a simulated robot with stiffer contacts and dry joint friction. The 0.4 s horizon is updated every 20 ms.
+
+The figure follows CMU walk `41_02` using actual saved trajectories. The shaded MPC window and phase connections illustrate the formulation. See the [paper](docs/paper.pdf) and [implementation details](hm_ddp/README.md#motion-tracking-unitree-g1) for the contact models and settings.
+
+## Main results
+
+All experiments are in simulation, on a 29-motor Unitree G1 unless otherwise stated.
+
+| Evaluation | Result and conditions |
+| --- | --- |
+| CMU reference motions | 33 feasible plans: 28 at full speed, five at 60 or 80% speed |
+| Offline planning | About 5–357 s per CMU clip on a shared Linux CPU machine |
+| CMU execution | MPC completes all 33 without pushes at zero or 20 ms fixed planning delay |
+| Tracking accuracy | 0.9–3.9° joint RMS error to the kinematic fit at zero added delay; individual joint errors reach 51° |
+| G1 MPC runtime | About 14 ms per update on an 18-core Mac, measured separately from the Linux planning sweep |
+| LAFAN1 | 12 supplementary plan/MPC demonstrations, including flight without helper forces; reported separately from the quantitative CMU set |
+
+Planning feasibility, tracking accuracy and disturbance recovery are different measurements. At 30 ms planning delay, three CMU clips fall and boxing ends away from its plan. The CMU tracking sweep has no external pushes; adaptive walking is a separate recovery experiment.
+
+The [full results table](hm_ddp/README.md#motion-tracking-unitree-g1) and Appendix A of the [paper](docs/paper.pdf) report the per-motion values and conditions.
+
+### Recorded humanoid motions
+
+<table>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_lambada.gif" width="260" alt="G1 follows a recorded lambada"><br><sub>Lambada</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_charleston.gif" width="260" alt="G1 follows a recorded Charleston"><br><sub>Charleston</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_boxing.gif" width="260" alt="G1 follows recorded boxing"><br><sub>Boxing</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_walk.gif" width="260" alt="G1 walks forward and sideways"><br><sub>Walking with steps</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_balance.gif" width="260" alt="G1 balances on one leg"><br><sub>Balance, at 80% speed</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_whirl.gif" width="260" alt="G1 follows a recorded whirl"><br><sub>Whirl</sub></td>
+  </tr>
+</table>
+
+The skeleton is the reference person, with blue on the left and orange on the right. The website offers the optimized plan and MPC execution side by side for all 33 CMU clips and all 12 LAFAN1 demonstrations. LAFAN1 uses the softer planning floor and includes recorded jumps, strikes and recovery motions; its push and stumble clips are imitation examples rather than newly applied disturbances.
+
+## Recovery and further applications
+
+Separate walking tests examine recovery using adaptive footholds and extra steps supplied by a capture-point rule. ANYmal tracking tests reuse the optimizer on a second body. Flips, underactuated systems, flight and manipulation provide supporting examples of the same optimization tools.
+
+<table>
+  <tr>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_mpc.gif" width="260" alt="G1 walking responds to a push"><br><sub>G1 walking with adaptive footholds</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/mpc_trot.gif" width="260" alt="ANYmal tracks a trot under a push"><br><sub>ANYmal tracking</sub></td>
+    <td align="center"><img src="hm_ddp/docs/gifs/g1_backflip.gif" width="260" alt="G1 performs a planned backflip"><br><sub>Backflip</sub></td>
+  </tr>
+</table>
+
+[G1 walking](hm_ddp/README.md#humanoid-walking-unitree-g1) · [ANYmal](hm_ddp/README.md#quadruped-anymal-c) · [Flips](hm_ddp/README.md#backflip-unitree-g1) · [Other planning tasks](hm_ddp/README.md#supporting-planning-tasks)
 
 ## Quick start
 
-Needs [uv](https://docs.astral.sh/uv/), and `ffmpeg` for videos.
+The runnable implementation is in `hm_ddp/`. It needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and `ffmpeg` for video output.
 
 ```sh
-cd hm_ddp
+git clone https://github.com/YunxiTang/hm-ddp
+cd hm-ddp/hm_ddp
 uv sync
-uv run python -m hm_ddp.examples.optimize.systems quadruped --video quadruped.mp4
-uv run python -m hm_ddp.examples.optimize.retarget lambada --video lambada.mp4
-uv run python -m hm_ddp.examples.both g1_backflip
+uv run python -m hm_ddp.examples.both --list
+uv run python -m hm_ddp.examples.both g1_lambada
 ```
 
-The last command saves two results and two videos: `g1_backflip_opt`, the solved trajectory, and
-`g1_backflip_mpc`, MPC following it in simulation. `both --list` shows the other tasks ([details](hm_ddp/README.md#solution-and-mpc-run-of-each-task)).
+The final command saves the optimized plan and simulated MPC execution to `results/hm_ilqr/g1_lambada_{opt,mpc}.npz` and the corresponding videos to `videos/hm_ilqr/`. On a headless Linux machine, set `MUJOCO_GL=egl` for rendering; leave it unset on a Mac. See [setup](hm_ddp/README.md#setup) for platform details and the [task runner](hm_ddp/README.md#solution-and-mpc-run-of-each-task) for more examples.
 
-## Tasks
+## Conditions and limits
 
-Green is the goal, red arrows are pushes, and the skeleton is the recorded person
-(blue: left side, orange: right side). The recorded motions of G1 are from the
-[CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu)
-([which recordings](hm_ddp/README.md#where-the-reference-motions-come-from)).
+- A useful reference and contact sketch are required. The optimizer does not discover contact sequences. Recorded tracking clips keep their footholds; walking recovery uses a separate foothold rule.
+- Softer planning contacts and selected collision constraints approximate execution. Flat stance feet exclude heel pivots; feasibility under the stated tolerances does not establish an optimal solution.
+- MPC depends on state estimation and meeting its update deadline. Most tests assume exact state measurements; only the walking uncertainty tests add synthetic estimator errors.
+- The three flips use temporary pelvis helper forces during initialization, faded to zero before the final solve. The forward flip retains the softer planning floor. Recorded CMU and LAFAN1 tracking uses no helper forces.
+- Hardware transfer and unseen-motion generalization have not been evaluated. There is no matched benchmark against learned trackers. Recent work also reduces policy training costs, so the choice depends on the motion set, model, execution requirements and compute budget.
 
-### Part 1: HM-iLQR is enough
+## Learning and optimization
 
-The solver finds the whole motion itself, from a simple guess, a sketch or a recording.
+The paper discusses recent learned tracking systems including [HOVER](https://arxiv.org/abs/2410.21229), [ASAP](https://arxiv.org/abs/2502.01143), [BeyondMimic](https://arxiv.org/abs/2508.08241), [SONIC](https://arxiv.org/abs/2511.07820) and [BlinkMimic](https://arxiv.org/abs/2611.16422). Our results motivate including direct optimization alongside learning when a useful reference and model are available.
 
-#### Classic control
+## Repository and references
 
-<table>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/acrobot.gif" width="260" alt="Acrobot swing-up"><br><sub>Acrobot swing-up</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/cart_double_pendulum.gif" width="260" alt="Double pendulum on a cart"><br><sub>Double pendulum on a cart</sub></td>
-  </tr>
-</table>
-
-[How it works and results](hm_ddp/README.md#classic-control)
-
-#### Flight
-
-<table>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/planar_quadrotor.gif" width="260" alt="Planar quadrotor"><br><sub>Planar quadrotor</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/quadrotor3d.gif" width="260" alt="3D quadrotor through pillars and balls"><br><sub>3D quadrotor through pillars and balls</sub></td>
-  </tr>
-</table>
-
-[How it works and results](hm_ddp/README.md#flight)
-
-#### Manipulation
-
-<table>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/ur5e.gif" width="260" alt="UR5e reaches around a ball"><br><sub>UR5e reaches around a ball</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/mobile_manipulator.gif" width="260" alt="TidyBot carries a cup to a table"><br><sub>TidyBot carries a cup to a table</sub></td>
-  </tr>
-</table>
-
-[How it works and results](hm_ddp/README.md#manipulation)
-
-#### Quadruped: ANYmal C
-
-<table>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/quadruped.gif" width="260" alt="Stand up and twist"><br><sub>Stand up and twist</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/quadruped_trot.gif" width="260" alt="Trot, one long plan"><br><sub>Trot, one long plan</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/mpc_trot.gif" width="260" alt="Trot under MPC, 40 N s push"><br><sub>Trot under MPC, 40 N s push</sub></td>
-  </tr>
-</table>
-
-[How it works and results](hm_ddp/README.md#quadruped-anymal-c)
-
-#### Humanoid walking: Unitree G1
-
-<table>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_mpc.gif" width="260" alt="Walk under MPC, 40 N s push"><br><sub>Walk under MPC, 40 N s push</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_errors.gif" width="260" alt="Noise, payload, slippery floor, weak motors, 20 N s push"><br><sub>Noise, payload, slippery floor, weak motors, 20 N s push</sub></td>
-  </tr>
-</table>
-
-[How it works and results](hm_ddp/README.md#humanoid-walking-unitree-g1)
-
-#### Motion tracking: Unitree G1
-
-The solution of HM-iLQR for the whole motion, next to the recorded person:
-
-<table>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_squat.gif" width="260" alt="Squat"><br><sub>Squat</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_reach_down.gif" width="260" alt="Reach to the foot"><br><sub>Reach to the foot</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_twist.gif" width="260" alt="Trunk twists"><br><sub>Trunk twists</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_scoop.gif" width="260" alt="Scoop and lift"><br><sub>Scoop and lift</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_wash.gif" width="260" alt="Window washing"><br><sub>Window washing</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_lambada.gif" width="260" alt="Lambada"><br><sub>Lambada</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_charleston.gif" width="260" alt="Charleston"><br><sub>Charleston</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_walk.gif" width="260" alt="Walk, forward and sideways"><br><sub>Walk, forward and sideways</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_boxing.gif" width="260" alt="Boxing"><br><sub>Boxing</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_balance.gif" width="260" alt="Balance on one leg"><br><sub>Balance on one leg, at 80 % speed</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_sweep.gif" width="260" alt="Sweep the floor"><br><sub>Sweep the floor</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_signals.gif" width="260" alt="Basketball signals"><br><sub>Basketball signals</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_chicken.gif" width="260" alt="Chicken dance"><br><sub>Chicken dance</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_mop.gif" width="260" alt="Mop the floor"><br><sub>Mop the floor</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_broom.gif" width="260" alt="Push a broom"><br><sub>Push a broom</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_traffic.gif" width="260" alt="Direct traffic"><br><sub>Direct traffic</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_salsa.gif" width="260" alt="Salsa"><br><sub>Salsa, at 80 % speed</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_taichi.gif" width="260" alt="Tai chi"><br><sub>Tai chi</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_stretch.gif" width="260" alt="Stretching"><br><sub>Stretching, at 80 % speed</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_archery.gif" width="260" alt="Bow and arrow"><br><sub>Bow and arrow</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_frisbee.gif" width="260" alt="Throw a frisbee"><br><sub>Throw a frisbee, at 80 % speed</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_violin.gif" width="260" alt="Play the violin"><br><sub>Play the violin</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_drums.gif" width="260" alt="Play the drums"><br><sub>Play the drums</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_bird.gif" width="260" alt="Bird"><br><sub>Bird</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_rake.gif" width="260" alt="Rake"><br><sub>Rake, at 60 % speed</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_fishing.gif" width="260" alt="Fishing"><br><sub>Fishing</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_weights.gif" width="260" alt="Lift weights"><br><sub>Lift weights</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_flex.gif" width="260" alt="Flex the muscles"><br><sub>Flex the muscles</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_dig.gif" width="260" alt="Dig"><br><sub>Dig</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_chop.gif" width="260" alt="Chopping wood"><br><sub>Chopping wood</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_salsa2.gif" width="260" alt="Salsa, second motion"><br><sub>Salsa, second motion</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_swat.gif" width="260" alt="Swatting at a bug"><br><sub>Swatting at a bug</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_whirl.gif" width="260" alt="Whirl"><br><sub>Whirl</sub></td>
-  </tr>
-</table>
-
-[How it works and results](hm_ddp/README.md#motion-tracking-unitree-g1)
-
-#### Flips: Unitree G1
-
-<table>
-  <tr>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_backflip.gif" width="260" alt="Backflip"><br><sub>Backflip, solved from a rough sketch</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_frontflip.gif" width="260" alt="Forward flip"><br><sub>Forward flip</sub></td>
-    <td align="center"><img src="hm_ddp/docs/gifs/g1_sideflip.gif" width="260" alt="Side flip"><br><sub>Side flip, after a recorded person</sub></td>
-  </tr>
-</table>
-
-How it works and results: [backflip](hm_ddp/README.md#backflip-unitree-g1),
-[forward and side flip](hm_ddp/README.md#forward-and-side-flip-unitree-g1).
-Only the three flips use temporary pelvis helper forces during their first homotopy stage (faded out to zero before the final solve); the forward flip is solved on the softer (`gradual`) planning floor, while all other tasks use no helper forces.
-
-Tasks that need a random search or RL to find contacts (Sharpa hand, Push-T, DexRetargetBench,
-and walking without a step schedule) are kept on the `manipulation` branch.
-
-## Repository
-
-| Folder | Contents |
+| Path | Contents |
 | --- | --- |
-| [`hm_ddp/`](hm_ddp/README.md) | The solver, the MPC and all the tasks above |
+| [`docs/`](docs/index.html) | Project website, interactive plan/MPC galleries and current paper |
+| [`hm_ddp/`](hm_ddp/README.md) | Solver, MPC, task examples, setup and detailed results |
+| [`hm_ddp/docs/algorithm.md`](hm_ddp/docs/algorithm.md) | Numerical method and implementation details |
+
+The [current paper](docs/paper.pdf) studies motion tracking. For the original HM-iLQR framework, see:
+
+> Yunxi Tang, Xiangyu Chu, Wanxin Jin and K. W. Samuel Au. 2021. *Inequality Constrained Trajectory Optimization with A Hybrid Multiple-shooting iLQR*. [arXiv:2109.07131](https://arxiv.org/abs/2109.07131).
+
+Recorded motions use the [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu) (created with funding from NSF EIA-0196217) and [Ubisoft LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) (CC BY-NC-ND 4.0). See the [recording list and data acknowledgments](hm_ddp/README.md#where-the-reference-motions-come-from).

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking</title>
-<meta name="description" content="From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking — in Python on MuJoCo.">
-<meta name="author" content="Yunxi Tang">
-<meta property="og:title" content="From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking">
-<meta property="og:description" content="Constrained multiple-shooting iLQR for motion generation and tracking, in Python on MuJoCo.">
+<title>Revisiting Trajectory Optimization for Humanoid Motion Tracking</title>
+<meta name="description" content="Revisiting Trajectory Optimization for Humanoid Motion Tracking — fitting, constrained planning and MPC without policy training.">
+<meta name="author" content="Yunxi Tang, Xiangyu Chu, K. W. Samuel Au">
+<meta property="og:title" content="Revisiting Trajectory Optimization for Humanoid Motion Tracking">
+<meta property="og:description" content="Complex humanoid motion tracking through kinematic fitting, constrained trajectory optimization and online replanning, without policy training.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 24C8 6 14 6 16 16' fill='none' stroke='%232878d6' stroke-width='5' stroke-linecap='round'/><path d='M16 16c2 10 8 10 12-8' fill='none' stroke='%23f26b1f' stroke-width='5' stroke-linecap='round'/></svg>">
 <link rel="preload" href="fonts/libertinus-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -107,34 +107,36 @@ dialog::backdrop{background:#1b1c1ee6}
 @media(max-width:820px){.split,.how{grid-template-columns:minmax(0,1fr)}#hero{margin-top:0;aspect-ratio:auto;height:64vw;min-height:260px;object-position:42% 50%}.lead{margin-top:0}.lead>div:first-child{order:2}.grid[style*="4"]{--n:2!important}}
 @media(max-width:560px){.grid{--n:2!important}/* No hole in the last row */.tile:first-child:nth-last-child(odd){grid-column:1/-1}body{font-size:17px}nav{gap:0 18px}nav b{width:100%}.tile{font-size:16px;padding-bottom:12px}.tile b,.tile span{padding-inline:12px}.tile span{font-size:14px}.iter{grid-template-columns:minmax(0,1fr)}.iter output{text-align:start}.switch{width:100%}.switch button{flex:1;padding-inline:4px}.facts p{font-size:16px}.facts{gap:28px 18px}pre{font-size:14px;padding-inline:18px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.section-lead{margin-top:22px}.pipeline{margin:32px 0}.pipeline img{height:auto}.pipeline figcaption{font-size:16px;color:var(--soft);margin-top:12px;max-width:100ch}.stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}.stages h3{font-size:23px;margin-bottom:12px}.stages p{font-size:17px}.solver{margin-top:32px;border-top:1px solid var(--line);padding-top:20px}.solver summary{cursor:pointer;font-size:22px}.results-note{color:#d5d7da;margin-top:24px;max-width:100ch}.facts b{font-size:clamp(34px,4.2vw,64px)}@media(max-width:820px){.stages{grid-template-columns:1fr}.pipeline{margin-inline:0}}
+@media(max-width:560px){#flips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#flips button{white-space:normal}}
 </style>
 </head>
 <body>
 <header>
 <div class="band"><div class="in">
-<nav><b>HM-iLQR</b><a href="#tasks">Tasks</a><a href="#method">Method</a><a href="#start">Quick start</a><a href="https://github.com/YunxiTang/hm-ddp">GitHub</a></nav>
-<h1>From Pendulums to Dancing Humanoids: Constrained Multiple-Shooting iLQR for Motion Generation and Tracking</h1>
-<p class="by"><a href="https://yunxitang.github.io">Yunxi Tang</a>, The Chinese University of Hong Kong</p>
+<nav><b>Optimization for Motion Tracking</b><a href="#method">Pipeline</a><a href="#results">Results</a><a href="#tasks">Motions</a><a href="#start">Quick start</a><a href="https://github.com/YunxiTang/hm-ddp">GitHub</a></nav>
+<h1>Revisiting Trajectory Optimization for Humanoid Motion Tracking</h1>
+<p class="by"><a href="https://yunxitang.github.io">Yunxi Tang</a>, Xiangyu Chu, K. W. Samuel Au<br><span class="note">The Chinese University of Hong Kong</span></p>
 </div></div>
-<video id="hero" muted loop playsinline autoplay poster="media/hero_teaser.jpg" src="media/hero_teaser.mp4" aria-label="Thirty-six Unitree G1 robots performing all solved motions simultaneously"></video>
+<video id="hero" muted loop playsinline autoplay poster="media/hero_teaser.jpg" src="media/hero_teaser.mp4" aria-label="Montage of 32 recorded motions, walking and three flips on simulated G1 robots"></video>
 <div class="band"><div class="in split lead">
-<div><p>HM-iLQR is a constrained trajectory optimizer for robots, in Python on MuJoCo. It plans whole motions within torque, joint and collision limits, and also runs as model predictive control.</p>
-<a class="go" href="https://github.com/YunxiTang/hm-ddp">View on GitHub</a><a class="go two" href="#tasks">See all tasks</a></div>
+<div><p>Can direct optimization track a dance, a boxing sequence or a change of direction? We connect motion fitting, constrained whole-motion planning and online MPC to perform complex humanoid motions without training a tracking policy.</p>
+<a class="go" href="paper.pdf">Read the paper</a><a class="go two" href="https://github.com/YunxiTang/hm-ddp">Code</a><a class="go two" href="#tasks">Explore motions</a>
+<p class="note">Built on the existing <a href="https://arxiv.org/abs/2109.07131">HM-iLQR framework</a>. All experiments are in simulation.</p></div>
 <div><div class="switch" id="flips" role="group" aria-label="Hero view"><button aria-pressed="true" data-v="teaser">All 36 motions</button><button aria-pressed="false" data-v="frontflip">Forward flip</button><button aria-pressed="false" data-v="sideflip">Side flip</button><button aria-pressed="false" data-v="backflip">Backflip</button></div>
-<p class="note" id="hero-note">All 36 solved Unitree G1 motions — three flips, walking and 32 human motions — performed together in one scene.</p></div>
+<p class="note" id="hero-note">A montage of 32 recorded motions, walking and three flips. The quantitative study evaluates 33 CMU clips; this montage does not include whirl.</p></div>
 </div></div>
 </header>
 
 <main>
-<section class="band gray pad" id="tasks"><div class="in">
-<div class="split"><h2>Every task, solved and then performed</h2>
-<p>The solution is the trajectory that HM-iLQR computes. In the MPC run, a separate, finer simulation of the robot follows it, replanning on the way. Select a task to see both side by side.</p></div>
-<div class="bar"><div id="jump" role="navigation" aria-label="Kinds of tasks"></div><div class="switch" id="kind" role="group" aria-label="What the videos show"><button aria-pressed="true" data-k="opt">Solution</button><button aria-pressed="false" data-k="mpc">MPC run</button></div></div>
-<div id="gallery"></div>
-</div></section>
-
 <section class="band pad" id="method"><div class="in">
-<h2>It may cheat at first, then the gaps close</h2>
+<h2>Fit. Plan. Perform.</h2>
+<p class="section-lead">The reference supplies the motion and a contact sketch. Optimization adapts it to the robot’s dynamics and explicit limits; online replanning corrects execution.</p>
+<figure class="pipeline"><a href="media/tracking_pipeline.png"><img src="media/tracking_pipeline.png" width="2124" height="1185" loading="lazy" alt="Three-stage G1 tracking pipeline with robot poses, foot-height and motor-torque curves, contact timing and planned versus executed knee angles"></a><figcaption>CMU walk 41_02 through fitting, planning and MPC. Curves come from the saved trajectories; the shaded MPC window and phase connections illustrate the formulation. Select the image to inspect the details.</figcaption></figure>
+<div class="stages"><div><h3>01 · Fit the recording</h3><p>Inverse kinematics maps the human motion to G1 and infers reference support timing. The fit may violate the robot’s dynamics.</p></div><div><h3>02 · Plan the whole motion</h3><p>HM-iLQR reconciles the reference with dynamics, torque, joint and selected self-collision limits. Multiple shooting starts from the infeasible fit and closes phase defects.</p></div><div><h3>03 · Perform with MPC</h3><p>A 0.4 s horizon is updated every 20 ms. Local feedback and replanning track the plan on a simulated robot with stiffer contacts and dry joint friction.</p></div></div>
+<p class="note section-lead">HM-iLQR was introduced in our <a href="https://arxiv.org/abs/2109.07131">2021 preprint</a>. This study examines its practical tracking capabilities, modeling choices and execution conditions.</p>
+<details class="solver"><summary>How multiple shooting closes dynamic defects</summary>
 <div class="how">
 <div><img id="pic" src="media/iterate_01.jpg" width="1200" height="750" alt="Path of a planar quadrotor around three discs, in eight pieces that join as the solver iterates">
 <div class="iter"><input type="range" id="iter" min="0" max="15" value="0" aria-label="Iteration"><output id="gap" for="iter"></output></div></div>
@@ -145,31 +147,44 @@ dialog::backdrop{background:#1b1c1ee6}
 <li>At the end the motion is one that the simulator reproduces.</li></ul>
 <p class="note">These are iterates of an actual solve. <a href="https://github.com/YunxiTang/hm-ddp/blob/main/hm_ddp/docs/algorithm.md">Read the full algorithm</a></p>
 </div></div>
+</details>
 </div></section>
 
-<section class="band dark pad"><div class="in">
-<h2>Checked apart from the solver</h2>
+<section class="band dark pad" id="results"><div class="in">
+<h2>What the tracking study shows</h2>
 <div class="facts">
-<div><b id="count">50</b><p>tasks with a solved trajectory, each also carried out to the end in a finer simulation</p></div>
-<div><b>8×10<sup>−9</sup></b><p>largest gap left between two steps of any solution</p></div>
-<div><b>7×10<sup>−7</sup></b><p>most that any limit is exceeded, in the units of that limit</p></div>
-<div><b>14 ms</b><p>for one whole-body plan of G1 while walking, on an 18-core Mac; a new one is due every 20 ms</p></div>
+<div><b>33</b><p>CMU clips completed without pushes at zero or 20 ms fixed planning delay; 28 have full-speed plans, five use 60 or 80% speed</p></div>
+<div><b>5–357 s</b><p>offline planning per CMU clip on a shared Linux CPU machine</p></div>
+<div><b>0.9–3.9°</b><p>MPC joint RMS error to the kinematic fit at zero added delay; individual joint errors can be much larger</p></div>
+<div><b>14 ms</b><p>approximately one G1 MPC update on an 18-core Mac, with a 20 ms update cycle; measured separately from the planning sweep</p></div>
 </div>
+<p class="results-note">Twelve LAFAN1 clips provide additional demonstrations, including flight without helper forces. They are reported separately from the CMU quantitative study. At 30 ms planning delay, three CMU clips fall and boxing ends away from the plan. Most tests assume exact state measurements.</p>
+<p class="results-note"><a href="paper.pdf#page=10">Full per-motion results in Appendix A</a> · <a href="https://github.com/YunxiTang/hm-ddp/blob/main/hm_ddp/README.md#motion-tracking-unitree-g1">Results and reproduction details</a></p>
 </div></section>
+<section class="band gray pad" id="tasks"><div class="in">
+<div class="split"><h2>From recorded motion to execution</h2>
+<p>Start with the 33 CMU tracking clips and 12 supplementary LAFAN1 demonstrations, then explore recovery and other bodies. Select a motion to compare its optimized plan with execution under MPC in a separate, finer simulation.</p></div>
+<div class="bar"><div id="jump" role="navigation" aria-label="Kinds of tasks"></div><div class="switch" id="kind" role="group" aria-label="What the videos show"><button aria-pressed="true" data-k="opt">Solution</button><button aria-pressed="false" data-k="mpc">MPC run</button></div></div>
+<div id="gallery"></div>
+</div></section>
+
+
 
 <section class="band pad"><div class="in split limits">
-<h2>What it does not do yet</h2>
+<h2>Conditions and limits</h2>
 <ul class="lim">
-<li>It does not find new contacts by itself. Tasks that need a random search or RL to find contacts (Push-T, the Sharpa hand, DexRetargetBench and walking without a step schedule) live on the <code>manipulation</code> branch.</li>
-<li>With contacts, solutions are valid but usually not strictly converged, so cheaper ones may exist.</li>
-<li>The flips depend on the sketch they start from: some take-off speeds do not lead to a valid flip. Only the three flips use temporary pelvis helper forces in their first homotopy stage (faded out to zero before the final solve); the forward flip is solved on the softer planning floor.</li>
-<li>Not every recorded motion works: clips with heel pivots fail under the current flat-foot retargeting. Chopping wood, a second salsa and whirling use the softer planning floor.</li>
-<li>It is made for simulation. Real robots are not its target.</li>
+<li>A useful reference and contact sketch are required. Recorded clips keep their reference footholds; the separate walking controller adapts footholds with a capture-point rule and fixed step times.</li>
+<li>Softened planning contacts and selected collision constraints approximate the execution model. Flat stance feet exclude heel pivots, and the resulting plans establish feasibility under the stated tolerances rather than global optimality.</li>
+<li>Online deadlines matter: a feasible offline plan can fail when replanning is late. Push recovery is evaluated separately from the no-push CMU tracking sweep.</li>
+<li>The three flips use temporary pelvis helper forces during initialization, reduced to zero before the final solve. The forward flip retains the softer planning floor. LAFAN1 demonstrations use no helper forces.</li>
+<li>All results are simulated. Hardware transfer, unseen-motion generalization and a matched comparison against learned trackers remain to be evaluated.</li>
 </ul>
 </div></section>
 
+<section class="band pad" id="context"><div class="in split limits"><h2>Optimization alongside learning</h2><div><p>Recent learned trackers extend motion imitation toward multiple control modes (<a href="https://arxiv.org/abs/2410.21229">HOVER</a>), real-world dynamics adaptation (<a href="https://arxiv.org/abs/2502.01143">ASAP</a>), agile skill composition (<a href="https://arxiv.org/abs/2508.08241">BeyondMimic</a>) and generalist control at scale (<a href="https://arxiv.org/abs/2511.07820">SONIC</a>). <a href="https://arxiv.org/abs/2611.16422">BlinkMimic</a> also shows that training a repertoire can take minutes.</p><p class="section-lead">Our question is what direct optimization can already deliver for a supplied motion and known model. The evidence supports considering it alongside learning; it does not establish superiority over learned trackers.</p></div></div></section>
+
 <section class="band gray pad" id="start"><div class="in split start">
-<div><h2>Quick start</h2><p>You need <a href="https://docs.astral.sh/uv/">uv</a>, and ffmpeg for the videos. The last command solves a task, runs MPC on it, and saves both as a result and a video.</p>
+<div><h2>Quick start</h2><p>You need <a href="https://docs.astral.sh/uv/">uv</a>, and ffmpeg for the videos. The last command fits and plans lambada, executes the plan with MPC in simulation, and saves both trajectories and videos.</p>
 <p><a href="https://github.com/YunxiTang/hm-ddp/blob/main/hm_ddp/README.md">Documentation and results</a></p></div>
 <div class="code"><pre tabindex="0"><code>git clone https://github.com/YunxiTang/hm-ddp
 cd hm-ddp/hm_ddp
@@ -179,7 +194,7 @@ uv run python -m hm_ddp.examples.both g1_lambada</code></pre><button id="copy">C
 </div></section>
 </main>
 <footer class="band"><div class="in">
-<p>Made by <a href="https://yunxitang.github.io">Yunxi Tang</a>, postdoctoral fellow in robotics at the BMT Lab, Department of Mechanical and Automation Engineering, The Chinese University of Hong Kong. <a href="https://github.com/YunxiTang">GitHub profile</a></p>
+<p>Yunxi Tang, Xiangyu Chu and K. W. Samuel Au · The Chinese University of Hong Kong. <a href="paper.pdf">Paper</a> · <a href="https://arxiv.org/abs/2109.07131">HM-iLQR background (2021)</a></p>
 <p>Recorded motions: CMU data from <a href="https://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a> (NSF EIA-0196217; numbers in captions are its recordings) and <a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">Ubisoft LAFAN1</a> (CC BY-NC-ND 4.0).</p>
 <p>Simulated with <a href="https://mujoco.org">MuJoCo</a>, rendered with <a href="https://www.blender.org">Blender</a>. Most robot models are from MuJoCo Menagerie.</p>
 </div></footer>
@@ -189,13 +204,13 @@ uv run python -m hm_ddp.examples.both g1_lambada</code></pre><button id="copy">C
 <script>
 {
 const G1=(id,name,rec,speed,mpc)=>({id:'g1_'+id,name,sub:'CMU '+rec+(speed?`, at ${speed}\u00a0% speed`:''),mpc});
-const PARTS={
- 'Flight and classic control':['HM-iLQR is enough','The solver finds the whole motion itself, from a simple guess, a sketch or a recording.']};
+const L1=(id,name,rec,speed)=>({id:'g1_lafan_'+id,name,sub:'LAFAN1 '+rec+(speed?`, at ${speed}\u00a0% speed`:'')});
+const PARTS={};
 const KINDS=[
  {t:'Flight and classic control',n:4,v:[{id:'quadrotor3d',name:'Quadrotor through pillars and balls'},{id:'planar_quadrotor',name:'Planar quadrotor'},{id:'acrobot',name:'Acrobot swing-up'},{id:'cart_double_pendulum',name:'Double pendulum on a cart'}]},
  {t:'Flips',n:3,p:'The backflip and the forward flip start from a sketch, the side flip from a recorded person. Only the three flips use temporary pelvis helper forces in their first stage (faded out to zero before the final solve; no other task uses helper forces). The forward flip is solved on the softer planning floor.',v:[
   {id:'g1_backflip',name:'Backflip',sub:'from a rough sketch'},{id:'g1_frontflip',name:'Forward flip',sub:'from the backflip sketch, played backward'},G1('sideflip','Side flip','90_08')]},
- {t:'Motion tracking',n:4,p:'G1 repeats recorded people within its own limits, at full speed unless noted. The skeleton is the person: blue is the left side, orange the right. Chopping wood, the second salsa and whirling use the softer planning floor; the MPC run completes all 33 motions (without added planning delay).',v:[
+ {t:'Motion tracking',n:4,p:'The quantitative set: 33 CMU clips, 28 at full speed and five slowed. Blue and orange mark the recorded skeleton’s left and right sides. Chopping wood, the second salsa and whirl use the softer planning floor. MPC completes all 33 without pushes at zero or 20 ms fixed delay; longer delays can cause falls.',v:[
   G1('lambada','Lambada','55_02'),G1('charleston','Charleston','93_03'),G1('salsa','Salsa','60_01',80),G1('salsa2','Salsa, second motion','61_05'),G1('whirl','Whirl','55_01'),G1('chicken','Chicken dance','18_15'),
   G1('boxing','Boxing','13_18'),G1('taichi','Tai chi','12_04'),G1('balance','Balance on one leg','49_19',80),G1('stretch','Stretching','42_01',80),
   G1('walk','Walk forward and sideways','41_02'),G1('mop','Mop the floor','14_13'),G1('sweep','Sweep the floor','13_23'),G1('broom','Push a broom','80_19'),
@@ -204,17 +219,19 @@ const KINDS=[
   G1('weights','Lift weights','79_93'),G1('fishing','Fishing','79_34'),G1('dig','Dig','79_04'),G1('rake','Rake','79_87',60),G1('chop','Chopping wood','79_01'),
   G1('swat','Swatting at a bug','76_05'),G1('squat','Squat','13_29'),G1('reach_down','Reach to the foot','13_29'),G1('twist','Trunk twists','13_29'),G1('scoop','Scoop and lift','02_06'),
   G1('wash','Window washing','14_10')]},
- {t:'LAFAN1 motions',n:4,p:'G1 repeats motions from the Ubisoft LAFAN1 dataset on the softer planning floor, including a forward jump with both feet airborne (29 cm clearance, no helper forces). MPC completes all four.',v:[
-  {id:'g1_lafan_jump',name:'Forward jump',sub:'LAFAN1 jumps1_subject1'},{id:'g1_lafan_dance1',name:'Dance 1',sub:'LAFAN1 dance1_subject1'},
-  {id:'g1_lafan_dance2',name:'Dance 2',sub:'LAFAN1 dance2_subject1'},{id:'g1_lafan_aiming',name:'Aiming',sub:'LAFAN1 aiming1_subject1'}]},
- {t:'Walking',n:3,v:[{id:'g1_steps',name:'G1 takes eight steps'},{id:'quadruped_trot',name:'ANYmal trots'},{id:'quadruped',name:'ANYmal stands up and twists'}]},
+ {t:'LAFAN1 motions',n:4,p:'Twelve supplementary demonstrations on the softer planning floor, including flight with up to 29 cm clearance and no helper forces. Videos show optimized plans and MPC completion; these clips have no matching per-clip timing or error sweep. Push and stumble imitate recorded reactions, and obstacle imitates a recorded step-over; they are not new disturbance or obstacle tests.',v:[
+  L1('jump','Forward jump','jumps1_subject1'),L1('sports','Sports kick and turn','fightAndSports1_subject1'),L1('fight','Fighting stance and strike','fight1_subject5'),L1('multi','High leg lift','multipleActions1_subject1'),
+  L1('dance1','Dance 1','dance1_subject1'),L1('dance2','Dance 2','dance2_subject1'),L1('aiming','Aiming','aiming1_subject1'),L1('walk','Walk and turn','walk3_subject1'),
+  L1('push','Push and step recovery','push1_subject2'),L1('stumble','Stumble recovery','pushAndStumble1_subject2',90),L1('obstacle','Step over an obstacle','obstacles1_subject1',80),L1('run','Jog and stop','sprint1_subject2',80)]},
+ {t:'Walking',n:3,p:'Separate recovery and cross-body studies. G1 walking uses a capture-point foothold rule; ANYmal tests reuse the optimization machinery on a second body. These are distinct from recorded-motion tracking.',v:[{id:'g1_steps',name:'G1 takes eight steps'},{id:'quadruped_trot',name:'ANYmal trots'},{id:'quadruped',name:'ANYmal stands up and twists'}]},
  {t:'Manipulation',n:3,v:[{id:'ur5e',name:'UR5e reaches around a ball'},{id:'mobile_manipulator',name:'TidyBot carries a cup'},{id:'push',name:'A ball pushes a box'}]}];
 // Shown iterates of the planar quadrotor: number and largest gap [m], from export_iterates.py
 const STEPS=[[0,.38],[1,.054],[2,.016],[3,.0073],[4,.0022],[6,3.6e-4],[9,1.1e-5],[14,1.2e-7],[20,.014],[21,.012],[22,.0013],[24,1.3e-4],[28,3.6e-7],[34,9.8e-10],[42,2.5e-6],[53,1.4e-11]];
 const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+KINDS.sort((a,b)=>['Motion tracking','LAFAN1 motions','Walking','Flips','Flight and classic control','Manipulation'].indexOf(a.t)-['Motion tracking','LAFAN1 motions','Walking','Flips','Flight and classic control','Manipulation'].indexOf(b.t));
 const all=KINDS.flatMap(k=>k.v),info=Object.fromEntries(all.map(v=>[v.id,v]));
 const slug=k=>k.t.split(' ')[0].toLowerCase();
-$('#count').textContent=all.filter(v=>!v.only&&!v.bench).length;
+
 $('#gallery').innerHTML=KINDS.map(k=>`${PARTS[k.t]?`<div class="part"><h2>${PARTS[k.t][0]}</h2><p>${PARTS[k.t][1]}</p></div>`:''}<section class="kind" id="${slug(k)}"><div class="about"><h3>${k.t}</h3>${k.p?`<p class="note">${k.p}</p>`:''}</div><div class="grid${k.wide?' wide':''}" style="--n:${k.n}">${k.v.map(v=>`<button class="tile" data-id="${v.id}" aria-haspopup="dialog"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><b>${v.name}</b><span></span></button>`).join('')}</div></section>`).join('');
 $('#jump').innerHTML=KINDS.map(k=>`<a href="#${slug(k)}">${k.t}</a>`).join('');
 // Mark the kind that is on the screen
@@ -234,7 +251,7 @@ pick($('#kind'),b=>{kind=b.dataset.k;label();seen.forEach(v=>{load(v);play(v)})}
 // Each flip video starts in mid-flip [s], at the frame of its poster
 const AIR={frontflip:1.9,sideflip:1.87,backflip:1.84};
 const HERO_NOTE={
- teaser:'All 36 solved Unitree G1 motions — three flips, walking and 32 human motions — performed together in one scene.',
+ teaser:'A montage of 32 recorded motions, walking and three flips. The quantitative study evaluates 33 CMU clips; this montage does not include whirl.',
  flip:'One solved trajectory, drawn seven times, 0.14 s apart: light is early, full colour is late.'};
 const hero=$('#hero');if(calm){hero.autoplay=false;hero.pause()}
 pick($('#flips'),b=>{const v=b.dataset.v,s='media/hero_'+v;hero.poster=s+'.jpg';hero.src=s+'.mp4'+(AIR[v]?'#t='+AIR[v]:'');$('#hero-note').textContent=v==='teaser'?HERO_NOTE.teaser:HERO_NOTE.flip;play(hero)});
