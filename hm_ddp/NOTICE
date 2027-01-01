@@ -1,0 +1,8 @@
+HM-DDP — Revisiting Trajectory Optimization for Humanoid Motion Tracking
+Copyright 2026-2027 HM-DDP contributors
+
+Original project source code is licensed under the Apache License, Version 2.0.
+Third-party models, motion recordings, fonts and associated media retain their
+own terms. The research paper is not relicensed by the software license.
+See https://github.com/YunxiTang/hm-ddp/blob/main/THIRD_PARTY_NOTICES.md
+and the LICENSE and SOURCE files beside each asset.

@@ -20,3 +20,31 @@ MUJOCO_LOG.TXT
 
 # Codex local experiments, intermediate results and reports
 /codex/
+
+# Local agent settings and credentials
+/Agent.md
+/.agents/
+/.codex/
+/.aws/
+.env
+.env.*
+!.env.example
+
+# Build and test output
+build/
+dist/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+.ruff_cache/
+/hm_ddp/benchmark_gpu.json
+
+# External motion recordings (obtain separately)
+*.bvh
+*.amc
+*.asf
+*.c3d
+*.trc
+/data/
+/hm_ddp/data/

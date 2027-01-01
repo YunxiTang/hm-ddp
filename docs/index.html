@@ -159,7 +159,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <div><b>14 ms</b><p>approximately one G1 MPC update on an 18-core Mac, with a 20 ms update cycle; measured separately from the planning sweep</p></div>
 </div>
 <p class="results-note">Twelve LAFAN1 clips provide additional demonstrations, including flight without helper forces. They are reported separately from the CMU quantitative study. At 30 ms planning delay, three CMU clips fall and boxing ends away from the plan. Most tests assume exact state measurements.</p>
-<p class="results-note"><a href="paper.pdf#page=10">Full per-motion results in Appendix A</a> · <a href="https://github.com/YunxiTang/hm-ddp/blob/main/README.md#motion-tracking-unitree-g1">Results and reproduction details</a></p>
+<p class="results-note"><a href="paper.pdf#page=10">Full per-motion results in Appendix A</a> · <a href="https://github.com/YunxiTang/hm-ddp/blob/main/docs/guide.md#motion-tracking-unitree-g1">Results and reproduction details</a></p>
 </div></section>
 <section class="band gray pad" id="tasks"><div class="in">
 <div class="split"><h2>From recorded motion to execution</h2>
@@ -178,19 +178,21 @@ dialog::backdrop{background:#1b1c1ee6}
 <li>Online deadlines matter: a feasible offline plan can fail when replanning is late. Push recovery is evaluated separately from the no-push CMU tracking sweep.</li>
 <li>The three flips use temporary pelvis helper forces during initialization, reduced to zero before the final solve. The forward flip retains the softer planning floor. LAFAN1 demonstrations use no helper forces.</li>
 <li>All results are simulated. Hardware transfer, unseen-motion generalization and a matched comparison against learned trackers remain to be evaluated.</li>
+<li>Reported measurements describe recorded benchmark runs. Fresh fitting and execution can vary with simulator versions, threading and contact numerics.</li>
 </ul>
 </div></section>
 
 <section class="band pad" id="context"><div class="in split limits"><h2>Optimization alongside learning</h2><div><p>Recent learned trackers extend motion imitation toward multiple control modes (<a href="https://arxiv.org/abs/2410.21229">HOVER</a>), real-world dynamics adaptation (<a href="https://arxiv.org/abs/2502.01143">ASAP</a>), agile skill composition (<a href="https://arxiv.org/abs/2508.08241">BeyondMimic</a>) and generalist control at scale (<a href="https://arxiv.org/abs/2511.07820">SONIC</a>). <a href="https://arxiv.org/abs/2611.16422">BlinkMimic</a> also shows that training a repertoire can take minutes.</p><p class="section-lead">Our question is what direct optimization can already deliver for a supplied motion and known model. The evidence supports considering it alongside learning; it does not establish superiority over learned trackers.</p></div></div></section>
 
 <section class="band gray pad" id="start"><div class="in split start">
-<div><h2>Quick start</h2><p>You need <a href="https://docs.astral.sh/uv/">uv</a>, and ffmpeg for the videos. The last command fits and plans lambada, executes the plan with MPC in simulation, and saves both trajectories and videos.</p>
-<p><a href="https://github.com/YunxiTang/hm-ddp/blob/main/README.md">Documentation and results</a></p></div>
+<div><h2>Quick start</h2><p>You need Python 3.11+, <a href="https://docs.astral.sh/uv/">uv</a>, and ffmpeg for videos. This acrobot example needs no motion dataset and saves the optimized plan, MPC execution and videos.</p>
+<p class="note">Original motion recordings are not bundled. For G1 tracking, <a href="https://github.com/YunxiTang/hm-ddp/blob/main/docs/guide.md#external-motion-data">configure your local CMU data</a>, then run <code>g1_lambada</code>. On headless Linux, set <code>MUJOCO_GL=egl</code>.</p>
+<p><a href="https://github.com/YunxiTang/hm-ddp/blob/main/docs/guide.md">Documentation and results</a></p></div>
 <div class="code"><pre tabindex="0"><code>git clone https://github.com/YunxiTang/hm-ddp
 cd hm-ddp/hm_ddp
-uv sync
+uv sync --frozen
 uv run python -m hm_ddp.examples.both --list
-uv run python -m hm_ddp.examples.both g1_lambada</code></pre><button id="copy">Copy</button></div>
+uv run python -m hm_ddp.examples.both acrobot</code></pre><button id="copy">Copy</button></div>
 </div></section>
 </main>
 <footer class="band"><div class="in">
@@ -232,7 +234,7 @@ KINDS.sort((a,b)=>['Motion tracking','LAFAN1 motions','Walking','Flips','Flight 
 const all=KINDS.flatMap(k=>k.v),info=Object.fromEntries(all.map(v=>[v.id,v]));
 const slug=k=>k.t.split(' ')[0].toLowerCase();
 
-$('#gallery').innerHTML=KINDS.map(k=>`${PARTS[k.t]?`<div class="part"><h2>${PARTS[k.t][0]}</h2><p>${PARTS[k.t][1]}</p></div>`:''}<section class="kind" id="${slug(k)}"><div class="about"><h3>${k.t}</h3>${k.p?`<p class="note">${k.p}</p>`:''}</div><div class="grid${k.wide?' wide':''}" style="--n:${k.n}">${k.v.map(v=>`<button class="tile" data-id="${v.id}" aria-haspopup="dialog"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><b>${v.name}</b><span></span></button>`).join('')}</div></section>`).join('');
+$('#gallery').innerHTML=KINDS.map(k=>`${PARTS[k.t]?`<div class="part"><h2>${PARTS[k.t][0]}</h2><p>${PARTS[k.t][1]}</p></div>`:''}<section class="kind" id="${slug(k)}"><div class="about"><h3>${k.t}</h3>${k.p?`<p class="note">${k.p}</p>`:''}</div><div class="grid${k.wide?' wide':''}" style="--n:${k.n}">${k.v.map(v=>`<button class="tile" data-id="${v.id}" aria-haspopup="dialog"><video muted loop playsinline preload="none" aria-hidden="true"></video><b>${v.name}</b><span></span></button>`).join('')}</div></section>`).join('');
 $('#jump').innerHTML=KINDS.map(k=>`<a href="#${slug(k)}">${k.t}</a>`).join('');
 // Mark the kind that is on the screen
 const spot=new IntersectionObserver(es=>es.forEach(e=>{const a=$(`#jump a[href="#${e.target.id}"]`);if(!e.isIntersecting)return a.removeAttribute('aria-current');a.setAttribute('aria-current','true');a.parentNode.scrollTo({left:a.offsetLeft-a.parentNode.offsetLeft-40})}),{rootMargin:'-30% 0px -69% 0px'});
@@ -253,15 +255,17 @@ const AIR={frontflip:1.9,sideflip:1.87,backflip:1.84};
 const HERO_NOTE={
  teaser:'48 motions together: 32 CMU clips, all 12 LAFAN1 demonstrations, walking and three flips. The quantitative CMU study additionally evaluates whirl.',
  flip:'One solved trajectory, drawn seven times, 0.14 s apart: light is early, full colour is late.'};
-const hero=$('#hero');if(calm){hero.autoplay=false;hero.pause()}
-pick($('#flips'),b=>{const v=b.dataset.v,s='media/hero_'+v;hero.poster=s+'.jpg';hero.src=s+'.mp4'+(AIR[v]?'#t='+AIR[v]:'');$('#hero-note').textContent=v==='teaser'?HERO_NOTE.teaser:HERO_NOTE.flip;play(hero)});
+const hero=$('#hero');hero.autoplay=false;let heroVisible=false;
+new IntersectionObserver(([e])=>{heroVisible=e.isIntersecting;if(heroVisible&&!$('#both').open)play(hero);else hero.pause()}).observe(hero);
+if(calm)hero.pause();
+pick($('#flips'),b=>{const v=b.dataset.v,s='media/hero_'+v;hero.poster=s+'.jpg';hero.src=s+'.mp4'+(AIR[v]?'#t='+AIR[v]:'');$('#hero-note').textContent=v==='teaser'?HERO_NOTE.teaser:HERO_NOTE.flip;if(heroVisible)play(hero)});
 
-const box=$('#both');
-$('#gallery').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const i=info[t.dataset.id];
+const box=$('#both');let opener=null;
+$('#gallery').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;opener=t;const i=info[t.dataset.id];
  $('#pair').classList.toggle('wide',!!i.bench);$('#title').textContent=(i.id.startsWith('sharpa')||i.bench?'Sharpa hand: ':'')+i.name;
  $('#pair').innerHTML=(i.only?[['mpc','Closed loop','search and HM-iLQR; there is no solution of the whole motion']]:[['opt','Solution',i.bench?'next to the recorded hand':(i.sub?.startsWith('CMU')||i.sub?.startsWith('LAFAN1'))?'next to the recorded person':'the solved trajectory'],i.search?['mpc','Closed loop','a simulation follows it, corrected by a search'+(i.mpc?'; '+i.mpc:'')]:['mpc','MPC run','a finer simulation follows it'+(i.mpc?'; '+i.mpc:'')]])
   .map(([k,n,s])=>`<figure><video muted playsinline controls poster="media/${i.id}_${k}.jpg" src="media/${i.id}_${k}.mp4" aria-label="${i.name}, ${n}"></video><figcaption>${n}<span>: ${s}</span></figcaption></figure>`).join('');
- seen.forEach(v=>v.pause());box.showModal();
+ seen.forEach(v=>v.pause());hero.pause();box.showModal();
  const vs=[...box.querySelectorAll('video')];
  const again=()=>vs.forEach(v=>{v.currentTime=0;play(v)});
  // Both start together, and again once the longer one has ended
@@ -269,7 +273,7 @@ $('#gallery').addEventListener('click',e=>{const t=e.target.closest('.tile');if(
  Promise.all(vs.map(v=>new Promise(r=>v.readyState>2?r():v.addEventListener('canplay',r,{once:true})))).then(()=>box.open&&vs[0].isConnected&&again())});
 $('#close').addEventListener('click',()=>box.close());
 box.addEventListener('click',e=>{if(e.target===box)box.close()});
-box.addEventListener('close',()=>{$('#pair').innerHTML='';seen.forEach(play)});
+box.addEventListener('close',()=>{$('#pair').innerHTML='';opener?.focus({preventScroll:true});opener=null;seen.forEach(play);if(heroVisible)play(hero)});
 
 const far=g=>g>=.01?`${(g*100).toFixed(1)} cm`:g>=1e-4?`${(g*1e3).toFixed(1)} mm`:g>=1e-7?`${(g*1e6).toPrecision(2)} µm`:'less than 1 nm';
 const turn=()=>{const i=+$('#iter').value,[n,g]=STEPS[i];$('#pic').src=`media/iterate_${String(i+1).padStart(2,'0')}.jpg`;$('#gap').textContent=`Iteration ${n}, largest gap ${far(g)}`};

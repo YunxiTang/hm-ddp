@@ -1,0 +1,50 @@
+name: Core checks and package
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      full_suite:
+        description: Run the slow trajectory optimization and simulation suite
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: hm_ddp
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MUJOCO_GL: egl
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.3"
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: hm_ddp/uv.lock
+      - name: Install headless rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1-mesa-dri
+      - run: uv sync --frozen
+      - name: Core CPU regression tests
+        run: >-
+          uv run --frozen pytest -q tests/test_mpc.py tests/test_statespace.py
+          tests/test_components.py tests/test_features.py tests/test_both.py
+          tests/test_motion_data.py
+      - name: Full simulation suite (manual opt-in)
+        if: github.event_name == 'workflow_dispatch' && inputs.full_suite
+        run: uv run --frozen pytest -q
+      - run: uv build --out-dir dist

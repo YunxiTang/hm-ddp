@@ -6,6 +6,7 @@ from hm_ddp.examples.optimize import backflip, flips
 from hm_ddp.examples.optimize.systems import replay
 
 
+@pytest.mark.cmu_data("90_08")
 def test_sketches_turn_once_in_the_air():
     m = backflip.planning_model(gradual=True)
     for name in ("frontflip", "sideflip"):
@@ -19,7 +20,7 @@ def test_sketches_turn_once_in_the_air():
     assert push[: air[0]].any() and len(s.person["Hips"]) == len(s.qs)  # one leg pushes last
 
 
-@pytest.mark.parametrize("name", ["frontflip", "sideflip"])
+@pytest.mark.parametrize("name", ["frontflip", pytest.param("sideflip", marks=pytest.mark.cmu_data("90_08"))])
 def test_solves_the_flip(name):
     """Five minutes or more for each. No gaps, all limits, and G1 stands at the end."""
     m, r, worst = flips.solve(name)

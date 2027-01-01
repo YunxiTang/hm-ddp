@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite the software and the research referenced in the README."
+type: software
+title: "Revisiting Trajectory Optimization for Humanoid Motion Tracking"
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/YunxiTang/hm-ddp"
+authors:
+  - family-names: Tang
+    given-names: Yunxi
+  - family-names: Chu
+    given-names: Xiangyu
+  - family-names: Au
+    given-names: "K. W. Samuel"

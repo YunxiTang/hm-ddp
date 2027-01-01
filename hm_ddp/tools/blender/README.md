@@ -67,15 +67,19 @@ From `hm_ddp`, export using a folder containing the LAFAN `g1_lafan_*_opt.npz` i
 (ordinary motions fall back to `results/hm_ilqr`):
 
 ```sh
-.venv/bin/python tools/blender/export_teaser.py ../codex/teaser/scene_48.npz \
-  --motions ../codex/teaser/motions
-blender -b -P tools/blender/render_teaser.py -- ../codex/teaser/scene_48.npz \
-  --still ../codex/teaser/teaser_48.png --width 3840 --height 1536 --samples 128
-blender -b -P tools/blender/render_teaser.py -- ../codex/teaser/scene_48.npz \
-  --video ../codex/teaser/hero_teaser.mp4 --poster ../codex/teaser/hero_teaser.jpg
+uv run python tools/blender/export_teaser.py scenes/teaser.npz \
+  --motions /path/to/authorized/lafan_trajectories
+blender -b -P tools/blender/render_teaser.py -- scenes/teaser.npz \
+  --still renders/teaser.png --width 3840 --height 1536 --samples 128
+blender -b -P tools/blender/render_teaser.py -- scenes/teaser.npz \
+  --video renders/teaser.mp4 --poster renders/teaser.jpg
 ```
 
-`codex/teaser` contains the local input manifest, reconstruction reports and rendering
-intermediates and is ignored by Git. The four lost jump/dance1/dance2/aiming trajectories
-were rebuilt from the same BVH recordings using newly selected windows, rather than
-recovered from the old videos; the rebuilt jump reaches about 18 cm foot clearance.
+LAFAN input trajectories are not bundled. Supply one `g1_lafan_<name>_opt.npz`
+per LAFAN actor, with `xs` containing G1 states and `dt` its timestep. The exporter
+reports missing inputs before exporting. Obtain any recordings and retargeted
+trajectories under terms that permit your intended use; see the
+[third-party notices](../../../THIRD_PARTY_NOTICES.md).
+The teaser and standalone videos can use different windows from the same recording;
+the teaser's jump reaches about 18 cm clearance, rather than the older standalone
+jump's 29 cm. Matching the original frames requires the corresponding input trajectories.

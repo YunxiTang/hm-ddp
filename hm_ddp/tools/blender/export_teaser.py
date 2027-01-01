@@ -130,7 +130,8 @@ def sample_trajectory(name, nq, motions):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("out", type=Path)
-    p.add_argument("--motions", type=Path, default=ROOT.parent / 'codex/teaser/motions')
+    p.add_argument("--motions", type=Path, default=ROOT / 'results/hm_ilqr',
+                   help="Folder containing authorized LAFAN g1_lafan_*_opt.npz inputs (not bundled)")
     args = p.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -140,6 +141,12 @@ def main():
     lafan = {f'g1_lafan_{k}' for k in ('jump', 'dance1', 'dance2', 'aiming', 'sports', 'fight', 'multi', 'walk', 'push', 'stumble', 'obstacle', 'run')}
     expected |= lafan
     assert len(flat) == len(set(flat)) == 48 and set(flat) == expected, f"Mismatch: missing={expected - set(flat)}, extra={set(flat) - expected}"
+    missing = [f"{name}_opt.npz" for name in flat
+               if not any((folder / f"{name}_opt.npz").exists()
+                          for folder in (args.motions, ROOT / 'results/hm_ilqr'))]
+    if missing:
+        p.error("Missing motion inputs: " + ", ".join(missing)
+                + ". Supply --motions with your authorized trajectory folder; see THIRD_PARTY_NOTICES.md.")
 
     model = humanoid.g1()
     n_robots = len(flat)

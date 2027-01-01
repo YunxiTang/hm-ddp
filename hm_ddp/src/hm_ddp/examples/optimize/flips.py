@@ -18,7 +18,7 @@ from scipy.spatial.transform import Rotation
 from hm_ddp.examples.optimize import backflip
 from hm_ddp.examples.optimize.backflip import Sketch, hermite, smooth, soles
 from hm_ddp.examples.optimize.humanoid import FEET, SOLE, limb_distances
-from hm_ddp.examples.optimize.retarget import ARMS, DATA, SIDES, Bvh, draw_skeleton
+from hm_ddp.examples.optimize.retarget import ARMS, DATA, SIDES, Bvh, cmu_file, draw_skeleton
 from hm_ddp.examples.video import save_video
 from hm_ddp.statespace import quat_log
 
@@ -79,7 +79,7 @@ class Side:
 
     def _record(self, times):
         """Joint positions and rotations at these times, turned so that the person first faces along x."""
-        b = Bvh(DATA / f"{self.file}.bvh")
+        b = Bvh(cmu_file(self.file, DATA))
         self.joint = b.names.index
         _, R = self._sample(b, [self.standing])
         x, y = R[0, self.joint("Hips"), :2, 0]

@@ -1,4 +1,8 @@
-| File | Index entry | Clips |
+Original recordings are not bundled with the repository or Python package.
+Obtain these BVH files separately and set `HM_DDP_CMU_DIR` to their directory.
+The default directory is `~/.local/share/hm-ddp/motion_data/cmu_mocap`.
+
+| External file | Index entry | Clips |
 | --- | --- | --- |
 | `13_29.bvh` | jumping jacks, side twists, bend over, squats | `squat`, `reach_down`, `twist` |
 | `64_01.bvh` | golf: swing | none, no solution found |
@@ -34,7 +38,7 @@
 | `76_05.bvh` | swatting at pesky bug | `swat` |
 | `90_08.bvh` | side flip | the side flip of `flips.py` |
 
-These are unmodified files from
+These references use files from
 Bruce Hahne's BVH conversion of the CMU Graphics Lab Motion Capture Database, downloaded
 from https://github.com/una-dinosauria/cmu-mocap. Its `READMEFIRST.txt` says that CMU and the
 author of the conversion place no restrictions on its use, and quotes CMU: "This data is

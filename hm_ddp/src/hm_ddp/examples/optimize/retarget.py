@@ -19,12 +19,13 @@ import numpy as np
 from hm_ddp import HMDDP, MPC, MujocoCPU, Options, Problem
 from hm_ddp.examples.optimize.humanoid import FEET, SOLE, Kinematics, g1, limb_distances, limb_limits, pendulum
 from hm_ddp.examples.optimize.mpc_trot import simulate
+from hm_ddp.examples.optimize.motion_data import CMU_DIR, cmu_file
 from hm_ddp.examples.optimize.systems import bounds
 from hm_ddp.examples.optimize.uncertainty import different_robot
 from hm_ddp.examples.video import add_geom, push_arrows, save_video
 from hm_ddp.statespace import StateSpace, quat_log
 
-DATA = Path(__file__).parents[1] / "assets" / "cmu_mocap"
+DATA = CMU_DIR
 # Recording, start and end [s], and the direction that the person faces [deg]
 CLIPS = {"squat": ("13_29", 31.4, 34.8, 0), "reach_down": ("13_29", 15.2, 18.1, 0), "twist": ("13_29", 4.0, 7.8, 0),
          "scoop": ("02_06", 8.4, 11.2, 20), "wash": ("14_10", 17.0, 21.0, 9),
@@ -139,7 +140,7 @@ def recording(clip, dt, speed=None):
     named = isinstance(clip, str)
     speed = speed or ({**STEPS, **SLOWER}.get(clip, 1.0) if named else 1.0)
     file, start, end, *facing = CLIPS[clip] if named else clip
-    pos, rot = Bvh(DATA / f"{file}.bvh" if named else file).clip(start, end, dt, speed)
+    pos, rot = Bvh(cmu_file(file, DATA) if named else file).clip(start, end, dt, speed)
     if named and clip in THERE_AND_BACK:
         pos, rot = ({n: np.concatenate([v, v[::-1]]) for n, v in d.items()} for d in (pos, rot))
     x, y = np.median(rot["Hips"][:, :2, 0], axis=0)

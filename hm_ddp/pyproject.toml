@@ -4,7 +4,14 @@ version = "0.1.0"
 description = "Hybrid multiple-shooting iLQR on MuJoCo dynamics"
 readme = {text = "Humanoid motion tracking through constrained trajectory optimization and MPC on MuJoCo. Setup, examples and results: https://github.com/YunxiTang/hm-ddp#readme", content-type = "text/markdown"}
 requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 dependencies = ["mujoco>=3.3", "numba>=0.61", "numpy>=2", "scipy"]
+
+[project.urls]
+Homepage = "https://github.com/YunxiTang/hm-ddp"
+Documentation = "https://github.com/YunxiTang/hm-ddp/blob/main/docs/guide.md"
+Issues = "https://github.com/YunxiTang/hm-ddp/issues"
 
 [project.optional-dependencies]
 warp = [
@@ -20,6 +27,12 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hm_ddp"]
+exclude = ["**/*.bvh", "**/*.amc", "**/*.asf", "**/*.c3d", "**/*.trc"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/tools", "/pyproject.toml", "/uv.lock", "/LICENSE", "/NOTICE"]
+exclude = ["**/*.bvh", "**/*.amc", "**/*.asf", "**/*.c3d", "**/*.trc"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["cmu_data: requires separately obtained CMU BVH recordings"]

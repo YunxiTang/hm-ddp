@@ -7,6 +7,8 @@ from hm_ddp.examples.optimize.humanoid import FEET, g1
 from hm_ddp.examples.optimize.retarget import CLIPS, GRIP, STEPS, SIDES, errors, footsteps, perform, plan, recording, retarget_problem, runs
 from hm_ddp.examples.optimize.uncertainty import different_robot
 
+pytestmark = pytest.mark.cmu_data
+
 
 @pytest.fixture(scope="module")
 def model():
