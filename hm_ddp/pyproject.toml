@@ -2,7 +2,7 @@
 name = "hm-ddp"
 version = "0.1.0"
 description = "Hybrid multiple-shooting iLQR on MuJoCo dynamics"
-readme = "README.md"
+readme = {text = "Humanoid motion tracking through constrained trajectory optimization and MPC on MuJoCo. Setup, examples and results: https://github.com/YunxiTang/hm-ddp#readme", content-type = "text/markdown"}
 requires-python = ">=3.11"
 dependencies = ["mujoco>=3.3", "numba>=0.61", "numpy>=2", "scipy"]
 

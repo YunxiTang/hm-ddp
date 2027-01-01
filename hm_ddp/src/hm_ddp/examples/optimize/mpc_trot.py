@@ -21,7 +21,7 @@ from hm_ddp.examples.video import push_arrows, save_video
 
 
 def simulate(controller, plant, p, every=2, delay=True, pushes=(), extra_steps=60,
-             limit=LEG_TORQUE, fallen=0.25, latency=0.0, sensor=None):
+             limit=LEG_TORQUE, fallen=0.25, latency=0.0, sensor=None, recorder=None):
     """Run the controller on ``plant``, which may differ from the planning model.
 
     Planning starts every ``every`` steps, for the state predicted at the end of that
@@ -33,6 +33,9 @@ def simulate(controller, plant, p, every=2, delay=True, pushes=(), extra_steps=6
 
     ``sensor`` turns the true state into the one that the controller sees; it is called
     once per step of ``plant``. The returned states are the true ones.
+    ``recorder(state, control)`` optionally receives the true state after every
+    plant substep and its applied control, before sensor processing. This retains
+    the fine-step controls needed for independent dynamics replay.
     ``pushes`` holds (step, impulse): a change of trunk momentum in N s, world frame.
     A controller with a method ``finished(t)`` can end the simulation early.
     ``limit`` is the torque limit and ``fallen`` the trunk height that counts as a fall (None: nothing does).
@@ -84,7 +87,10 @@ def simulate(controller, plant, p, every=2, delay=True, pushes=(), extra_steps=6
         for _ in range(sub):
             d.ctrl[:] = control(plan, t, x)
             mujoco.mj_step(plant, d)
-            x = sensor(np.r_[d.qpos, d.qvel])
+            true_state = np.r_[d.qpos, d.qvel]
+            if recorder is not None:
+                recorder(true_state.copy(), d.ctrl.copy())
+            x = sensor(true_state)
         states.append(np.r_[d.qpos, d.qvel])
         controls.append(d.ctrl.copy())
         if fallen is not None and d.qpos[2] < fallen:

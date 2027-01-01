@@ -17,3 +17,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 MUJOCO_LOG.TXT
+
+# Codex local experiments, intermediate results and reports
+/codex/

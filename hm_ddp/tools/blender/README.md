@@ -55,3 +55,27 @@ without solving again. It needs Blender or, with `BPY=/path/to/python`, the `bpy
 | `render_videos.py` | Renders the frames and writes an mp4 and a picture for each run |
 
 If the iterates change, copy the numbers of `iterates.json` to `STEPS` in `docs/index.html`.
+
+## Crowd teaser
+
+`export_teaser.py` keeps the original 36 actors and adds all 12 website LAFAN1 clips.
+The 48 actors use five staggered rows, active windows and different playback phases;
+the aerial motions form two waves during the six-second animation. Each trajectory
+was solved separately; the display includes loop blends between repetitions.
+
+From `hm_ddp`, export using a folder containing the LAFAN `g1_lafan_*_opt.npz` inputs
+(ordinary motions fall back to `results/hm_ilqr`):
+
+```sh
+.venv/bin/python tools/blender/export_teaser.py ../codex/teaser/scene_48.npz \
+  --motions ../codex/teaser/motions
+blender -b -P tools/blender/render_teaser.py -- ../codex/teaser/scene_48.npz \
+  --still ../codex/teaser/teaser_48.png --width 3840 --height 1536 --samples 128
+blender -b -P tools/blender/render_teaser.py -- ../codex/teaser/scene_48.npz \
+  --video ../codex/teaser/hero_teaser.mp4 --poster ../codex/teaser/hero_teaser.jpg
+```
+
+`codex/teaser` contains the local input manifest, reconstruction reports and rendering
+intermediates and is ignored by Git. The four lost jump/dance1/dance2/aiming trajectories
+were rebuilt from the same BVH recordings using newly selected windows, rather than
+recovered from the old videos; the rebuilt jump reaches about 18 cm foot clearance.

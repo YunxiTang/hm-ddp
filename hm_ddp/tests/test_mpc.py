@@ -61,3 +61,20 @@ def test_late_plans_take_effect_late():
     assert at == [0, 2, 4, 6, 10, 12]
     np.testing.assert_allclose(late[:6], on_time[:6], atol=1e-9)
     assert np.abs(late[6:8] - on_time[6:8]).max() > 1e-6
+
+
+def test_recorder_preserves_fine_states_and_applied_substep_controls(trot):
+    model, p, dyn = trot
+    plant = fine_plant(model)
+    fine_states, fine_controls = [], []
+
+    def record(x, u):
+        fine_states.append(x)
+        fine_controls.append(u)
+
+    xs, us, _, _ = simulate(MPC(dyn, p, horizon=10), plant, replace(p, N=4),
+                             extra_steps=0, fallen=None, recorder=record)
+    substeps = round(dyn.dt/plant.opt.timestep)
+    assert len(fine_states) == 4*substeps
+    np.testing.assert_array_equal(np.array(fine_states)[substeps-1::substeps], xs[1:])
+    np.testing.assert_array_equal(np.array(fine_controls)[substeps-1::substeps], us)

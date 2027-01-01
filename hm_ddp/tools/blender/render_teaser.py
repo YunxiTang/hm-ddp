@@ -1,4 +1,4 @@
-"""Render the 36-G1 crowd teaser scene with Blender Cycles (still PNG and/or MP4 video).
+"""Render the G1 crowd teaser scene with Blender Cycles (still PNG and/or MP4 video).
 
     blender -b -P tools/blender/render_teaser.py -- SCENE.npz --still OUT.png --frame 45 --width 3840 --height 1536 --samples 128
     blender -b -P tools/blender/render_teaser.py -- SCENE.npz --video OUT.mp4 --poster OUT.jpg --width 1920 --height 768 --samples 32

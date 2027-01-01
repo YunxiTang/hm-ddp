@@ -1,10 +1,5 @@
-"""Export all 36 solved Unitree G1 motions into one wide crowd scene for Blender.
-
-    cd hm_ddp && env -u PYTHONPATH uv run python tools/blender/export_teaser.py OUT.npz
-
-Produces a 6-second (180 frames @ 30 fps) scene with all 36 G1 robots arranged in a
-staggered 9x4 formation. The three flips peak simultaneously at frame 45 (t = 1.50 s),
-which serves as the hero still frame.
+"""Export the original 36 G1 motions plus all 12 website LAFAN motions.
+The six-second scene staggers active motions around the hero frame, t=1.50 s.
 """
 
 import argparse
@@ -24,17 +19,13 @@ N_FRAMES = int(round(DURATION * FPS))
 HERO_TIME = 1.50
 MESH = int(mujoco.mjtGeom.mjGEOM_MESH)
 
-# 4 rows (front -> back) x 9 columns (left -> right from camera view, i.e. +Y -> -Y).
-# Front row features the 3 flips framed by expressive dance & martial motions.
+# Five staggered rows, front to back; the shorter back row is centered.
 LAYOUT = [
-    # Row 0 (front)
-    ["g1_lambada", "g1_boxing", "g1_backflip", "g1_salsa", "g1_sideflip", "g1_charleston", "g1_frontflip", "g1_chicken", "g1_salsa2"],
-    # Row 1
-    ["g1_taichi", "g1_archery", "g1_frisbee", "g1_violin", "g1_drums", "g1_balance", "g1_flex", "g1_weights", "g1_swat"],
-    # Row 2
-    ["g1_bird", "g1_signals", "g1_traffic", "g1_fishing", "g1_chop", "g1_dig", "g1_rake", "g1_broom", "g1_mop"],
-    # Row 3 (back)
-    ["g1_walk", "g1_steps", "g1_sweep", "g1_wash", "g1_stretch", "g1_squat", "g1_reach_down", "g1_twist", "g1_scoop"],
+    ["g1_lafan_jump", "g1_lambada", "g1_backflip", "g1_lafan_dance1", "g1_sideflip", "g1_boxing", "g1_frontflip", "g1_lafan_sports", "g1_lafan_fight", "g1_charleston"],
+    ["g1_bird", "g1_lafan_aiming", "g1_lafan_walk", "g1_violin", "g1_fishing", "g1_twist", "g1_lafan_obstacle", "g1_lafan_multi", "g1_salsa", "g1_salsa2"],
+    ["g1_taichi", "g1_archery", "g1_frisbee", "g1_lafan_run", "g1_drums", "g1_balance", "g1_flex", "g1_weights", "g1_swat", "g1_chicken"],
+    ["g1_lafan_dance2", "g1_signals", "g1_traffic", "g1_lafan_stumble", "g1_chop", "g1_dig", "g1_rake", "g1_broom", "g1_mop", "g1_steps"],
+    ["g1_walk", "g1_sweep", "g1_wash", "g1_stretch", "g1_squat", "g1_reach_down", "g1_lafan_push", "g1_scoop"],
 ]
 
 # Slight yaw for front/back flips so their tucked somersault silhouette reads clearly from the front camera.
@@ -43,9 +34,9 @@ YAW_DEG = {
     "g1_frontflip": -48.0,
 }
 
-ROW_X = [3.15, 1.05, -1.05, -3.15]
+ROW_X = [4.0, 2.0, 0.0, -2.0, -4.0]
 COL_STEP_Y = 1.56
-ROW_STAGGER_Y = [-0.39, 0.39, -0.39, 0.39]
+ROW_STAGGER_Y = [-0.39, 0.39, -0.39, 0.39, -0.39]
 
 
 def quat_mul(q1, q2):
@@ -75,9 +66,10 @@ def rotate_xy_and_quat(q, yaw_deg):
     return q
 
 
-def sample_trajectory(name, nq):
+def sample_trajectory(name, nq, motions):
     """Load *_opt.npz and resample to N_FRAMES (DURATION s @ FPS) centered at (0, 0)."""
-    saved = np.load(ROOT / "results" / "hm_ilqr" / f"{name}_opt.npz")
+    file = motions / f"{name}_opt.npz"
+    saved = np.load(file if file.exists() else ROOT / "results" / "hm_ilqr" / file.name)
     q = saved["xs"][:, :nq].copy()
     dt = float(saved["dt"])
     dur = (len(q) - 1) * dt
@@ -90,40 +82,44 @@ def sample_trajectory(name, nq):
 
     ts = np.arange(N_FRAMES) / FPS
 
-    if name in ("g1_backflip", "g1_frontflip", "g1_sideflip"):
-        # Play twice in 6s so both halves have a flip, with peak aligned to HERO_TIME (1.50s) and 4.50s
+    if name in ("g1_backflip", "g1_frontflip", "g1_sideflip", "g1_lafan_jump"):
+        # Two staggered waves of aerial motions, centered around the hero frame.
+        peak = HERO_TIME + {"g1_backflip": -.12, "g1_frontflip": .12}.get(name, 0.)
         t_peak = int(np.argmax(q[:, 2])) * dt
         out = np.empty((N_FRAMES, nq), dtype=np.float64)
         for i, t in enumerate(ts):
-            local_t = (t % 3.0) - (HERO_TIME - t_peak)
+            local_t = (t % 3.0) - (peak - t_peak)
             idx = int(np.clip(round(local_t / dt), 0, len(q) - 1))
             out[i] = q[idx]
         return out
 
     if dur >= DURATION:
-        # Take the middle DURATION seconds where the motion is active
-        t0 = 0.5 * (dur - DURATION)
-        idx = np.clip(np.rint((t0 + ts) / dt).astype(int), 0, len(q) - 1)
-        return q[idx]
-
-    if dur >= DURATION - 0.5:
-        # Nearly 6s (e.g., walk 5.70s): pad gently at start/end
-        pad = 0.5 * (DURATION - dur)
-        idx = np.clip(np.rint((ts - pad) / dt).astype(int), 0, len(q) - 1)
-        return q[idx]
+        # Choose the most active six seconds instead of a possibly quiet middle.
+        count = int(round(DURATION / dt))
+        energy = np.linalg.norm(np.diff(q[:, 7:], axis=0), axis=1)
+        start = int(np.argmax(np.convolve(energy, np.ones(count), mode='valid')))
+        q = q[start:start + count + 1]
+        dur = (len(q) - 1) * dt
 
     # Shorter non-flip motions (3.3s .. 5.5s): play forward, smooth 0.35s blend back to start, and continue
     blend = 0.35
     period = dur + blend
+    expressive = np.linalg.norm(q[:, 7:] - q[0, 7:], axis=1)
+    peak = int(np.argmax(expressive)) * dt
+    stagger = ((sum(name.encode()) % 11) - 5) * .07
+    phase = peak - HERO_TIME + stagger
+    first = q[0].copy()
+    if np.dot(first[3:7], q[-1, 3:7]) < 0:
+        first[3:7] *= -1
     out = np.empty((N_FRAMES, nq), dtype=np.float64)
     for i, t in enumerate(ts):
-        tm = t % period
+        tm = (t + phase) % period
         if tm <= dur:
             idx = int(np.clip(round(tm / dt), 0, len(q) - 1))
             out[i] = q[idx]
         else:
             alpha = 0.5 * (1.0 - np.cos(np.pi * (tm - dur) / blend))
-            out[i] = (1.0 - alpha) * q[-1] + alpha * q[0]
+            out[i] = (1.0 - alpha) * q[-1] + alpha * first
             # Renormalize root quaternion
             qn = np.linalg.norm(out[i, 3:7])
             if qn > 0:
@@ -134,13 +130,16 @@ def sample_trajectory(name, nq):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("out", type=Path)
+    p.add_argument("--motions", type=Path, default=ROOT.parent / 'codex/teaser/motions')
     args = p.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
-    # Sanity-check we have all 36 unique G1 tasks
+    # Retain the original 32 CMU clips; whirl was not in the original teaser.
     flat = [n for row in LAYOUT for n in row]
-    expected = {"g1_backflip", "g1_frontflip", "g1_sideflip", "g1_steps", *(f"g1_{k}" for k in retarget.CLIPS)}
-    assert len(flat) == 36 and set(flat) == expected, f"Mismatch: missing={expected - set(flat)}, extra={set(flat) - expected}"
+    expected = {"g1_backflip", "g1_frontflip", "g1_sideflip", "g1_steps", *(f"g1_{k}" for k in retarget.CLIPS if k != 'whirl')}
+    lafan = {f'g1_lafan_{k}' for k in ('jump', 'dance1', 'dance2', 'aiming', 'sports', 'fight', 'multi', 'walk', 'push', 'stumble', 'obstacle', 'run')}
+    expected |= lafan
+    assert len(flat) == len(set(flat)) == 48 and set(flat) == expected, f"Mismatch: missing={expected - set(flat)}, extra={set(flat) - expected}"
 
     model = humanoid.g1()
     n_robots = len(flat)
@@ -152,8 +151,8 @@ def main():
         stagger = ROW_STAGGER_Y[r]
         for c, name in enumerate(row):
             # Left-to-right in camera (+X looking toward -X) is +Y to -Y
-            y0 = (4 - c) * COL_STEP_Y + stagger
-            q = sample_trajectory(name, model.nq)
+            y0 = ((len(row) - 1) / 2 - c) * COL_STEP_Y + stagger
+            q = sample_trajectory(name, model.nq, args.motions)
             q[:, 0] += x0
             q[:, 1] += y0
             trajs.append(q)
@@ -204,7 +203,7 @@ def main():
         meshes[f"f{mesh}_{j}"] = model.mesh_face[f0 : f0 + nf]
 
     # Camera: lookat, distance, azimuth, elevation, fovy
-    camera = [0.0, 0.0, 0.52, 17.8, 180.0, -24.5, 21.5]
+    camera = [0.0, 0.0, 0.62, 23.5, 180.0, -27.0, 21.5]
     np.savez_compressed(
         args.out,
         pos=np.array(pos, np.float32),
@@ -214,6 +213,7 @@ def main():
         fps=FPS,
         floor=0.0 if floor is None else floor,
         camera=camera,
+        names=flat,
         **meshes,
     )
     print(f"Exported {args.out}: {N_FRAMES} frames, {len(looks)} geoms, {len(meshes)//2} unique meshes", flush=True)

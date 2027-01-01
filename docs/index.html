@@ -119,13 +119,13 @@ dialog::backdrop{background:#1b1c1ee6}
 <h1>Revisiting Trajectory Optimization for Humanoid Motion Tracking</h1>
 <p class="by"><a href="https://yunxitang.github.io">Yunxi Tang</a>, Xiangyu Chu, K. W. Samuel Au<br><span class="note">The Chinese University of Hong Kong</span></p>
 </div></div>
-<video id="hero" muted loop playsinline autoplay poster="media/hero_teaser.jpg" src="media/hero_teaser.mp4" aria-label="Montage of 32 recorded motions, walking and three flips on simulated G1 robots"></video>
+<video id="hero" muted loop playsinline autoplay poster="media/hero_teaser.jpg" src="media/hero_teaser.mp4" aria-label="Montage of 48 G1 motions including all 12 LAFAN1 demonstrations"></video>
 <div class="band"><div class="in split lead">
 <div><p>Can direct optimization track a dance, a boxing sequence or a change of direction? We connect motion fitting, constrained whole-motion planning and online MPC to perform complex humanoid motions without training a tracking policy.</p>
 <a class="go" href="paper.pdf">Read the paper</a><a class="go two" href="https://github.com/YunxiTang/hm-ddp">Code</a><a class="go two" href="#tasks">Explore motions</a>
 <p class="note">Built on the existing <a href="https://arxiv.org/abs/2109.07131">HM-iLQR framework</a>. All experiments are in simulation.</p></div>
-<div><div class="switch" id="flips" role="group" aria-label="Hero view"><button aria-pressed="true" data-v="teaser">All 36 motions</button><button aria-pressed="false" data-v="frontflip">Forward flip</button><button aria-pressed="false" data-v="sideflip">Side flip</button><button aria-pressed="false" data-v="backflip">Backflip</button></div>
-<p class="note" id="hero-note">A montage of 32 recorded motions, walking and three flips. The quantitative study evaluates 33 CMU clips; this montage does not include whirl.</p></div>
+<div><div class="switch" id="flips" role="group" aria-label="Hero view"><button aria-pressed="true" data-v="teaser">All 48 motions</button><button aria-pressed="false" data-v="frontflip">Forward flip</button><button aria-pressed="false" data-v="sideflip">Side flip</button><button aria-pressed="false" data-v="backflip">Backflip</button></div>
+<p class="note" id="hero-note">48 motions together: 32 CMU clips, all 12 LAFAN1 demonstrations, walking and three flips. The quantitative CMU study additionally evaluates whirl.</p></div>
 </div></div>
 </header>
 
@@ -159,7 +159,7 @@ dialog::backdrop{background:#1b1c1ee6}
 <div><b>14 ms</b><p>approximately one G1 MPC update on an 18-core Mac, with a 20 ms update cycle; measured separately from the planning sweep</p></div>
 </div>
 <p class="results-note">Twelve LAFAN1 clips provide additional demonstrations, including flight without helper forces. They are reported separately from the CMU quantitative study. At 30 ms planning delay, three CMU clips fall and boxing ends away from the plan. Most tests assume exact state measurements.</p>
-<p class="results-note"><a href="paper.pdf#page=10">Full per-motion results in Appendix A</a> · <a href="https://github.com/YunxiTang/hm-ddp/blob/main/hm_ddp/README.md#motion-tracking-unitree-g1">Results and reproduction details</a></p>
+<p class="results-note"><a href="paper.pdf#page=10">Full per-motion results in Appendix A</a> · <a href="https://github.com/YunxiTang/hm-ddp/blob/main/README.md#motion-tracking-unitree-g1">Results and reproduction details</a></p>
 </div></section>
 <section class="band gray pad" id="tasks"><div class="in">
 <div class="split"><h2>From recorded motion to execution</h2>
@@ -185,7 +185,7 @@ dialog::backdrop{background:#1b1c1ee6}
 
 <section class="band gray pad" id="start"><div class="in split start">
 <div><h2>Quick start</h2><p>You need <a href="https://docs.astral.sh/uv/">uv</a>, and ffmpeg for the videos. The last command fits and plans lambada, executes the plan with MPC in simulation, and saves both trajectories and videos.</p>
-<p><a href="https://github.com/YunxiTang/hm-ddp/blob/main/hm_ddp/README.md">Documentation and results</a></p></div>
+<p><a href="https://github.com/YunxiTang/hm-ddp/blob/main/README.md">Documentation and results</a></p></div>
 <div class="code"><pre tabindex="0"><code>git clone https://github.com/YunxiTang/hm-ddp
 cd hm-ddp/hm_ddp
 uv sync
@@ -251,7 +251,7 @@ pick($('#kind'),b=>{kind=b.dataset.k;label();seen.forEach(v=>{load(v);play(v)})}
 // Each flip video starts in mid-flip [s], at the frame of its poster
 const AIR={frontflip:1.9,sideflip:1.87,backflip:1.84};
 const HERO_NOTE={
- teaser:'A montage of 32 recorded motions, walking and three flips. The quantitative study evaluates 33 CMU clips; this montage does not include whirl.',
+ teaser:'48 motions together: 32 CMU clips, all 12 LAFAN1 demonstrations, walking and three flips. The quantitative CMU study additionally evaluates whirl.',
  flip:'One solved trajectory, drawn seven times, 0.14 s apart: light is early, full colour is late.'};
 const hero=$('#hero');if(calm){hero.autoplay=false;hero.pause()}
 pick($('#flips'),b=>{const v=b.dataset.v,s='media/hero_'+v;hero.poster=s+'.jpg';hero.src=s+'.mp4'+(AIR[v]?'#t='+AIR[v]:'');$('#hero-note').textContent=v==='teaser'?HERO_NOTE.teaser:HERO_NOTE.flip;play(hero)});
